@@ -39,6 +39,8 @@ public class TagsController(TaskerDbContext db, IProjectAccessService access, IS
         var regularTasks = await access.GetAccessibleTasks(userId)
             .Where(t => t.TaskTags.Any(tt => tt.TagId == id) && !t.IsDeleted && t.CompletedAt == null && t.Rrule == null)
             .OrderBy(t => t.DueDate)
+            .ThenBy(t => t.DueDateTime.HasValue ? 0 : 1)
+            .ThenBy(t => t.DueDateTime)
             .ThenByDescending(t => t.Priority)
             .ThenBy(t => t.CreatedAt)
             .Select(TaskResponse.Projection)
@@ -59,6 +61,8 @@ public class TagsController(TaskerDbContext db, IProjectAccessService access, IS
 
         var tasks = regularTasks.Concat(nextOccurrences)
             .OrderBy(t => t.DueDate)
+            .ThenBy(t => t.DueDateTime.HasValue ? 0 : 1)
+            .ThenBy(t => t.DueDateTime)
             .ThenByDescending(t => t.Priority)
             .ThenBy(t => t.CreatedAt)
             .ToList();
