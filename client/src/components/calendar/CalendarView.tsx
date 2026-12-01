@@ -236,7 +236,7 @@ export function CalendarView() {
     e.preventDefault();
     if (!newTaskTitle.trim() || !newTaskProjectId || !addingToDate) return;
     try {
-      const parsed = parseNaturalDate(newTaskTitle.trim());
+      const parsed = parseNaturalDate(newTaskTitle.trim(), parseISO(addingToDate));
       const effectiveTitle = parsed ? parsed.cleanTitle || newTaskTitle.trim() : newTaskTitle.trim();
       const effectiveDueDate = parsed ? parsed.dueDate : addingToDate;
       const effectiveDueDateTime = parsed?.dueDateTime;

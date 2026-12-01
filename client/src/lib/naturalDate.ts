@@ -54,7 +54,11 @@ function removeSpans(original: string, spans: Array<[number, number]>): string {
   return result.replace(/\s{2,}/g, ' ').trim();
 }
 
-export function parseNaturalDate(raw: string): ParsedDateResult | null {
+/**
+ * @param fallbackDate Date to use when only a time (no date keyword) is found.
+ *                     Defaults to today.
+ */
+export function parseNaturalDate(raw: string, fallbackDate?: Date): ParsedDateResult | null {
   if (!raw.trim()) return null;
 
   const lower = raw.toLowerCase();
@@ -209,8 +213,8 @@ export function parseNaturalDate(raw: string): ParsedDateResult | null {
   // ── 3. Return null if nothing was found ──────────────────────────────────
   if (resolvedDate === null && timeHours === -1) return null;
 
-  // Time-only → use today
-  if (resolvedDate === null) resolvedDate = today;
+  // Time-only → use the caller's fallback date (e.g. the clicked calendar day), else today
+  if (resolvedDate === null) resolvedDate = fallbackDate ? startOfDay(fallbackDate) : today;
 
   // "tonight" with no explicit time → default to 20:00
   const tonightMatch = /\btonight\b/.exec(lowerNoTime);
