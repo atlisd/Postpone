@@ -1,4 +1,4 @@
-import { addDays, format, startOfDay } from 'date-fns';
+import { addDays, addMonths, addWeeks, addYears, format, startOfDay } from 'date-fns';
 
 export interface ParsedDateResult {
   cleanTitle: string;
@@ -113,6 +113,18 @@ export function parseNaturalDate(raw: string): ParsedDateResult | null {
     'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 
   const patterns: Array<{ re: RegExp; resolve: (m: RegExpExecArray) => Date }> = [
+    // 0. Relative offset: "in 90 days", "in 2 weeks", "in a month", "in 1 yr"
+    {
+      re: /\bin\s+(\d{1,4}|an?)\s+(days?|weeks?|wks?|months?|mos?|years?|yrs?)\b/,
+      resolve: (m) => {
+        const n = /^\d/.test(m[1]) ? parseInt(m[1], 10) : 1;
+        const unit = m[2];
+        if (unit.startsWith('d')) return addDays(today, n);
+        if (unit.startsWith('w')) return addWeeks(today, n);
+        if (unit.startsWith('m')) return addMonths(today, n);
+        return addYears(today, n);
+      },
+    },
     // 1. "next monday" etc.
     {
       re: new RegExp(`\\bnext\\s+(${WEEKDAY_PATTERN})\\b`),
