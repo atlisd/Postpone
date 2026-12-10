@@ -145,7 +145,9 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
             .ToListAsync();
 
         // Expand from 1 year ago so missed (overdue) recurring occurrences are included, matching Today.
-        var recurringQuery = access.GetAccessibleTasks(userId).Where(t => t.Rrule != null && t.Priority > 0);
+        // Don't filter masters by priority: an occurrence can carry its own priority override
+        // (set from the detail panel) while the series stays at None. Filter on the expanded instance.
+        var recurringQuery = access.GetAccessibleTasks(userId).Where(t => t.Rrule != null);
         var virtualInstances = await recurrence.ExpandOccurrencesAsync(
             recurringQuery, today.AddYears(-1), today.AddDays(90), includeNextBeyondRange: true);
 
