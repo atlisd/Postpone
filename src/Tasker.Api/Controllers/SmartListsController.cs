@@ -144,16 +144,31 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
             .Select(TaskResponse.Projection)
             .ToListAsync();
 
+        // Expand from 1 year ago so missed (overdue) recurring occurrences are included, matching Today.
         var recurringQuery = access.GetAccessibleTasks(userId).Where(t => t.Rrule != null && t.Priority > 0);
-        var virtualInstances = await recurrence.ExpandOccurrencesAsync(recurringQuery, today, today.AddDays(90));
-        var filteredInstances = virtualInstances.Where(v => v.CompletedAt == null && v.Priority > 0).ToList();
+        var virtualInstances = await recurrence.ExpandOccurrencesAsync(
+            recurringQuery, today.AddYears(-1), today.AddDays(90), includeNextBeyondRange: true);
 
+        // Per series: every overdue open occurrence, plus only the next upcoming one.
+        var filteredInstances = virtualInstances
+            .Where(v => v.CompletedAt == null && v.Priority > 0)
+            .GroupBy(v => v.Id)
+            .SelectMany(g =>
+            {
+                var ordered = g.OrderBy(v => v.DueDate).ToList();
+                var overdue = ordered.Where(v => v.DueDate < today);
+                var next = ordered.FirstOrDefault(v => v.DueDate is null || v.DueDate >= today);
+                return next is null ? overdue : overdue.Append(next);
+            })
+            .ToList();
+
+        // Within each priority, order by date first so overdue tasks lead the group.
         var all = regularTasks.Concat(filteredInstances)
             .OrderByDescending(t => t.Priority)
-            .ThenBy(t => t.DueDateTime.HasValue ? 0 : 1)
-            .ThenBy(t => t.DueDateTime)
             .ThenBy(t => t.DueDate.HasValue ? 0 : 1)
             .ThenBy(t => t.DueDate)
+            .ThenBy(t => t.DueDateTime.HasValue ? 0 : 1)
+            .ThenBy(t => t.DueDateTime)
             .ThenBy(t => t.ProjectName)
             .ToList();
 
