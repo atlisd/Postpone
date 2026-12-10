@@ -27,7 +27,7 @@ Multiple user support where each user gets their own account (created by an admi
 - **Multi-Day Tasks** — optionally set an end date to span a task across multiple days; the task renders as a continuous chip across each day in the calendar week view
 - **Natural Language Input** — type dates inline when creating tasks: `tomorrow 5pm`, `next friday`, `tonight`, `apr 20`, `mon 9:30`, `in 90 days`, `in 2 weeks`, `in 6 months` — the date is parsed out and the task title is cleaned automatically
 - **Task Assignment** — assign tasks to household members
-- **Tags** — color-coded tags to categorize tasks across projects; create and assign tags from the task detail panel; navigate to a tag to see all tagged tasks; manage tags (create, rename, recolor, delete) from the sidebar
+- **Tags** — color-coded tags to categorize tasks across projects; create and assign tags from the task detail panel, or type `#` in the add-task input to pick (or create) a tag while typing; navigate to a tag to see all tagged tasks; manage tags (create, rename, recolor, delete) from the sidebar
 - **Dark mode** - Light or Dark mode, or Auto
 - **Countdown badges** - Tasks show a "time until due" badge (e.g. "in 1 wk 2 days"); choose 1–3 units of precision, or turn badges off, in **Settings → Appearance**
 
@@ -270,7 +270,7 @@ Internet ──▶ Cloudflare Edge ──▶ cloudflared container (outbound tun
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/projects/{id}/tasks` | List tasks in project |
-| POST | `/api/projects/{id}/tasks` | Create task (accepts optional `endDate: yyyy-MM-dd`) |
+| POST | `/api/projects/{id}/tasks` | Create task (accepts optional `endDate: yyyy-MM-dd` and `tagIds: Guid[]` — only the caller's own tags are attached) |
 | GET | `/api/tasks/{id}` | Get task |
 | PUT | `/api/tasks/{id}` | Update task (accepts optional `endDate: yyyy-MM-dd`, `clearEndDate: bool`) |
 | DELETE | `/api/tasks/{id}` | Soft delete task |

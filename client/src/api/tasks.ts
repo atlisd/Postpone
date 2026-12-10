@@ -19,6 +19,7 @@ export async function createTask(projectId: string, data: {
   endDate?: string;
   dueDateTime?: string;
   assignedToId?: string;
+  tagIds?: string[];
 }): Promise<TaskResponse> {
   return api.post(`api/projects/${projectId}/tasks`, { json: data }).json<TaskResponse>();
 }

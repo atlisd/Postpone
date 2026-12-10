@@ -81,7 +81,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
     fetchData();
   }, [type]);
 
-  const handleAdd = async (title: string, dueDate?: string, dueDateTime?: string) => {
+  const handleAdd = async (title: string, dueDate?: string, dueDateTime?: string, tagIds?: string[]) => {
     if (!inboxProjectId) return;
     try {
       let resolvedDueDate = dueDate;
@@ -100,7 +100,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
           ).toISOString();
         }
       }
-      await createTask(inboxProjectId, { title, dueDate: resolvedDueDate, dueDateTime: resolvedDueDateTime });
+      await createTask(inboxProjectId, { title, dueDate: resolvedDueDate, dueDateTime: resolvedDueDateTime, tagIds });
       await fetchData();
     } catch {
       toast.error('Failed to create task');

@@ -10,7 +10,8 @@ public record CreateTaskRequest(
     DateOnly? DueDate,
     DateOnly? EndDate,
     DateTime? DueDateTime,
-    Guid? AssignedToId);
+    Guid? AssignedToId,
+    List<Guid>? TagIds = null);
 
 public record UpdateTaskRequest(
     string? Title,

@@ -94,6 +94,18 @@ public class TasksController(TaskerDbContext db, IProjectAccessService access, I
         };
 
         db.Tasks.Add(task);
+
+        if (request.TagIds is { Count: > 0 })
+        {
+            // Only the caller's own tags can be attached (same rule as AddTagToTask).
+            var tagIds = await db.Tags
+                .Where(t => request.TagIds.Contains(t.Id) && t.UserId == userId)
+                .Select(t => t.Id)
+                .ToListAsync();
+            foreach (var tagId in tagIds)
+                db.TaskTags.Add(new TaskTag { Task = task, TagId = tagId });
+        }
+
         await db.SaveChangesAsync();
 
         var result = await GetTaskResponse(task.Id);

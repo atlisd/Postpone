@@ -107,13 +107,13 @@ export function ProjectTaskList() {
     if (match) setSelectedTask(match);
   }, [tasks, searchParams]);
 
-  const handleAdd = async (title: string, dueDate?: string, dueDateTime?: string) => {
+  const handleAdd = async (title: string, dueDate?: string, dueDateTime?: string, tagIds?: string[]) => {
     if (!projectId) return;
     try {
       // Time-only input (no explicit date) resolves dueDate to today, matching
       // the date parser's own default when no smart-list context overrides it.
       const resolvedDueDate = !dueDate && dueDateTime ? format(new Date(), 'yyyy-MM-dd') : dueDate;
-      await createTask(projectId, { title, dueDate: resolvedDueDate, dueDateTime });
+      await createTask(projectId, { title, dueDate: resolvedDueDate, dueDateTime, tagIds });
       await fetchData();
     } catch {
       toast.error('Failed to create task');
