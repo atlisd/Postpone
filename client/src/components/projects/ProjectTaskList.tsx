@@ -13,6 +13,9 @@ import { TaskListSkeleton } from '../shared/TaskListSkeleton';
 import { HTTPError } from 'ky';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { getPriority } from '../../lib/priorities';
+
+const groupByPriorityKey = (projectId: string) => `postpone:groupByPriority:${projectId}`;
 
 export function ProjectTaskList() {
   const { id: projectId } = useParams<{ id: string }>();
@@ -26,6 +29,8 @@ export function ProjectTaskList() {
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
   const [showCompleted, setShowCompleted] = useState(false);
+  const [, setGroupPrefVersion] = useState(0);
+  const groupByPriority = !!projectId && localStorage.getItem(groupByPriorityKey(projectId)) === '1';
   const [loading, setLoading] = useState(true);
   const fetchVersionRef = useRef(0);
 
@@ -91,6 +96,25 @@ export function ProjectTaskList() {
   }, [projectId, fetchData]);
 
   useDndMonitor({ onDragEnd: handleDragEnd });
+
+  const toggleGroupByPriority = () => {
+    if (!projectId) return;
+    if (groupByPriority) localStorage.removeItem(groupByPriorityKey(projectId));
+    else localStorage.setItem(groupByPriorityKey(projectId), '1');
+    setGroupPrefVersion(v => v + 1);
+  };
+
+  // High → Medium → Low → No priority (bottom). Manual order is preserved within each group.
+  const groups: { key: string; label: string; tasks: TaskResponse[] }[] = groupByPriority
+    ? [3, 2, 1, 0]
+        .map(pv => ({
+          key: String(pv),
+          label: pv === 0 ? 'No priority' : getPriority(pv).label,
+          tasks: tasks.filter(t => (pv === 0 ? !(t.priority > 0 && t.priority <= 3) : t.priority === pv)),
+        }))
+        .filter(g => g.tasks.length > 0)
+    : [{ key: 'all', label: '', tasks }];
+  const displayedTasks = groups.flatMap(g => g.tasks);
 
   useEffect(() => {
     setSelectedTask(null);
@@ -171,12 +195,20 @@ export function ProjectTaskList() {
               <div className="w-3 h-3 rounded-full" style={{ backgroundColor: project?.color }} />
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">{project?.name}</h2>
             </div>
-            <button
-              onClick={() => setShowCompleted(!showCompleted)}
-              className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-            >
-              {showCompleted ? 'Hide completed' : 'Show completed'}
-            </button>
+            <div className="flex items-center gap-4">
+              <button
+                onClick={toggleGroupByPriority}
+                className={`text-xs ${groupByPriority ? 'text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'}`}
+              >
+                {groupByPriority ? 'Ungroup' : 'Group by priority'}
+              </button>
+              <button
+                onClick={() => setShowCompleted(!showCompleted)}
+                className="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+              >
+                {showCompleted ? 'Hide completed' : 'Show completed'}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -194,17 +226,29 @@ export function ProjectTaskList() {
             </div>
           ) : (
             <SortableContext
-              items={tasks.map(t => `${t.id}_${t.occurrenceDate ?? 'single'}`)}
+              items={displayedTasks.map(t => `${t.id}_${t.occurrenceDate ?? 'single'}`)}
               strategy={verticalListSortingStrategy}
             >
-              {tasks.map(task => (
-                <TaskItem
-                  key={`${task.id}_${task.occurrenceDate ?? 'single'}`}
-                  task={task}
-                  onToggleComplete={handleToggleComplete}
-                  onSelect={setSelectedTask}
-                  isSelected={selectedTask?.id === task.id && selectedTask?.occurrenceDate === task.occurrenceDate}
-                />
+              {groups.map(group => (
+                <div key={group.key}>
+                  {group.label && (
+                    <div className="px-4 py-2 border-b bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800 flex items-center gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                        {group.label}
+                      </span>
+                      <span className="text-xs text-gray-400 dark:text-gray-500">{group.tasks.length}</span>
+                    </div>
+                  )}
+                  {group.tasks.map(task => (
+                    <TaskItem
+                      key={`${task.id}_${task.occurrenceDate ?? 'single'}`}
+                      task={task}
+                      onToggleComplete={handleToggleComplete}
+                      onSelect={setSelectedTask}
+                      isSelected={selectedTask?.id === task.id && selectedTask?.occurrenceDate === task.occurrenceDate}
+                    />
+                  ))}
+                </div>
               ))}
             </SortableContext>
           )}

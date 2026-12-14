@@ -22,7 +22,7 @@ Multiple user support where each user gets their own account (created by an admi
 - **Calendar View** — month grid with drag-and-drop to reschedule tasks
 - **Subtasks/Checklists** — break tasks into smaller steps with reordering
 - **Recurring Tasks** — daily, weekly, monthly, yearly, or custom RRULE patterns with virtual instances (no database bloat). Series can end on a date or after a set number of occurrences. Skip, reschedule, or edit individual occurrences without affecting the rest of the series
-- **Priority Levels** — none, low, medium, high with visual indicators
+- **Priority Levels** — none, low, medium, high with visual indicators; project lists can be grouped by priority (High → Medium → Low → No priority), remembered per project
 - **Due Dates** — with optional time; overdue tasks stay pinned in the Today view under a highlighted Overdue section
 - **Multi-Day Tasks** — optionally set an end date to span a task across multiple days; the task renders as a continuous chip across each day in the calendar week view
 - **Natural Language Input** — type dates inline when creating tasks: `tomorrow 5pm`, `next friday`, `tonight`, `apr 20`, `mon 9:30`, `in 90 days`, `in 2 weeks`, `in 6 months` — the date is parsed out and the task title is cleaned automatically
