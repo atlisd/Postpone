@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme, type ThemeMode } from '../../contexts/ThemeContext';
 import { updateProfile, setPushoverKey, changePassword, setNotificationPreferences } from '../../api/auth';
-import { Settings, Bell, Lock, Monitor, Sun, Moon, Users, Home } from 'lucide-react';
+import { Settings, Bell, Lock, Monitor, Sun, Moon, Users, Home, User, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLocale, SUPPORTED_LOCALES } from '../../contexts/LocaleContext';
 import { formatCountdown, DEFAULT_COUNTDOWN_PRECISION, COUNTDOWN_OFF } from '../../lib/dates';
@@ -26,9 +26,20 @@ const countdownSamples: { title: string; end: Date; timed: boolean }[] = [
 ];
 const precisionOptions = [1, 2, 3, COUNTDOWN_OFF] as const;
 
+type SettingsTab = 'profile' | 'appearance' | 'notifications' | 'password' | 'households' | 'admin';
+const settingsTabs: { id: SettingsTab; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
+  { id: 'profile', label: 'Profile', icon: User },
+  { id: 'appearance', label: 'Appearance', icon: Monitor },
+  { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'password', label: 'Password', icon: Lock },
+  { id: 'households', label: 'Households', icon: Home },
+  { id: 'admin', label: 'Admin', icon: Users, adminOnly: true },
+];
+
 export function SettingsPage() {
   const { user, refreshUser, logout } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { theme, setTheme } = useTheme();
   const { formatHourShort } = useLocale();
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
@@ -137,16 +148,54 @@ export function SettingsPage() {
 
   const timezones = Intl.supportedValuesOf('timeZone');
 
+  const visibleTabs = settingsTabs.filter(t => !t.adminOnly || user?.isAdmin);
+  const requestedTab = searchParams.get('tab');
+  const activeTab: SettingsTab = visibleTabs.find(t => t.id === requestedTab)?.id ?? 'profile';
+  const selectTab = (id: SettingsTab) => setSearchParams(id === 'profile' ? {} : { tab: id }, { replace: true });
+
+  // On narrow screens the tab row scrolls horizontally; keep the active tab visible.
+  const tabListRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tabListRef.current
+      ?.querySelector<HTMLElement>(`#settings-tab-${activeTab}`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeTab]);
+
   return (
-    <div className="max-w-2xl mx-auto px-6 py-8 space-y-8">
+    <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
       <div className="flex items-center gap-3">
         <Settings size={24} className="text-blue-600" />
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Settings</h1>
       </div>
 
+      <div className="flex flex-col md:flex-row gap-6 md:gap-10">
+      <div ref={tabListRef} role="tablist" aria-label="Settings sections" className="flex md:flex-col md:w-44 shrink-0 md:gap-0.5 overflow-x-auto md:overflow-visible [scrollbar-width:none] border-b md:border-b-0 border-gray-200 dark:border-gray-700 md:self-start">
+        {visibleTabs.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`settings-tab-${id}`}
+            aria-selected={activeTab === id}
+            aria-controls={`settings-panel-${id}`}
+            onClick={() => selectTab(id)}
+            className={`flex items-center gap-2 px-3 py-2 -mb-px md:mb-0 text-sm whitespace-nowrap border-b-2 md:border-b-0 md:rounded-md text-left transition-colors ${
+              activeTab === id
+                ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300 font-medium md:bg-blue-50 md:dark:bg-gray-800'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600 md:hover:bg-gray-100 md:dark:hover:bg-gray-800/60'
+            }`}
+          >
+            <Icon size={16} />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 min-w-0 max-w-2xl space-y-6">
+      <div role="tabpanel" id={`settings-panel-${activeTab}`} aria-labelledby={`settings-tab-${activeTab}`}>
       {/* Profile */}
+      {activeTab === 'profile' && (
       <form onSubmit={handleSaveProfile} className="space-y-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Profile</h2>
 
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Display name</label>
@@ -244,16 +293,12 @@ export function SettingsPage() {
           {saving ? 'Saving...' : 'Save profile'}
         </button>
       </form>
-
-      <hr className="border-gray-200 dark:border-gray-700" />
+      )}
 
       {/* Appearance */}
+      {activeTab === 'appearance' && (
       <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Monitor size={20} className="text-blue-600" />
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Appearance</h2>
-        </div>
-
+        <h3 className="text-sm font-medium text-gray-900 dark:text-white">Theme</h3>
         <div className="flex gap-2">
           {themeOptions.map(({ value, label, icon: Icon }) => (
             <button
@@ -322,17 +367,13 @@ export function SettingsPage() {
             ))}
           </div>
         </div>
-
       </div>
-
-      <hr className="border-gray-200 dark:border-gray-700" />
+      )}
 
       {/* Households */}
+      {activeTab === 'households' && (
       <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Home size={20} className="text-blue-600" />
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Households</h2>
-        </div>
+        <p className="text-sm text-gray-600 dark:text-gray-400">Share projects with the people you live with.</p>
         <button
           type="button"
           onClick={() => navigate('/app/households')}
@@ -341,36 +382,27 @@ export function SettingsPage() {
           Manage households
         </button>
       </div>
-
-      <hr className="border-gray-200 dark:border-gray-700" />
-
-      {/* Administration (admin only) */}
-      {user?.isAdmin && (
-        <>
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Users size={20} className="text-blue-600" />
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Administration</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/app/admin/users')}
-              className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
-            >
-              Manage users
-            </button>
-          </div>
-
-          <hr className="border-gray-200 dark:border-gray-700" />
-        </>
       )}
 
-      {/* Pushover */}
-      <form onSubmit={handleSavePushover} className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Bell size={20} className="text-blue-600" />
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Notifications</h2>
+      {/* Administration (admin only) */}
+      {activeTab === 'admin' && user?.isAdmin && (
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600 dark:text-gray-400">Create, edit and remove user accounts on this server.</p>
+          <button
+            type="button"
+            onClick={() => navigate('/app/admin/users')}
+            className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
+          >
+            Manage users
+          </button>
         </div>
+      )}
+
+      {/* Notifications */}
+      {activeTab === 'notifications' && (
+      <div className="space-y-8">
+      <form onSubmit={handleSavePushover} className="space-y-4">
+        <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Pushover</h3>
 
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Pushover User Key</label>
@@ -521,15 +553,12 @@ export function SettingsPage() {
           Save notification preferences
         </button>
       </form>
-
-      <hr className="border-gray-200 dark:border-gray-700" />
+      </div>
+      )}
 
       {/* Change Password */}
+      {activeTab === 'password' && (
       <form onSubmit={handleChangePassword} className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Lock size={20} className="text-blue-600" />
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Change Password</h2>
-        </div>
 
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Current password</label>
@@ -565,6 +594,8 @@ export function SettingsPage() {
           Change password
         </button>
       </form>
+      )}
+      </div>
 
       {/* Sign out */}
       <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
@@ -589,6 +620,8 @@ export function SettingsPage() {
         >
           GitHub
         </a>
+      </div>
+      </div>
       </div>
     </div>
   );

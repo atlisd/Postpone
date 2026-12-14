@@ -40,7 +40,7 @@ test.describe('Session revocation on password change', () => {
       expect(beforeRefresh).toBe(200);
 
       // Session A (the fixture page) changes the password via the settings UI
-      await page.goto('/app/settings');
+      await page.goto('/app/settings?tab=password');
       // Labels in SettingsPage lack for/id associations; scope to the change-password form
       const pwForm = page.locator('form', {
         has: page.getByRole('button', { name: 'Change password' }),
