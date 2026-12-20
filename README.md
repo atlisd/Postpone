@@ -1,6 +1,6 @@
 # Postpone
 
-A self-hosted general purpose task manager. Built with .NET 10, React 19, and PostgreSQL.
+A self-hosted general purpose task manager. Built with .NET 11, React 19, and PostgreSQL.
 
 Multiple user support where each user gets their own account (created by an admin), private projects by default, and the ability to collaborate by sharing projects with specific users or with a group via households.
 
@@ -63,7 +63,7 @@ Multiple user support where each user gets their own account (created by an admi
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | .NET 10 Web API, Entity Framework Core, Npgsql |
+| Backend | .NET 11 Web API, Entity Framework Core, Npgsql |
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
 | Database | PostgreSQL 17 |
 | Real-Time | SignalR |
@@ -94,7 +94,7 @@ Multiple user support where each user gets their own account (created by an admi
 ### Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) and Docker Compose
-- Or for local development: .NET 10 SDK, Node.js 22+, PostgreSQL 17
+- Or for local development: .NET 11 SDK, Node.js 24+, PostgreSQL 17
 
 ### Quick Start with Docker (local / development)
 

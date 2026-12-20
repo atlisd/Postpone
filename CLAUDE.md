@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**Postpone** — self-hosted family task manager. React 19 + TypeScript + Vite 8, .NET 10 Web API, PostgreSQL 17, SignalR real-time sync.
+**Postpone** — self-hosted family task manager. React 19 + TypeScript + Vite 8, .NET 11 Web API, PostgreSQL 17, SignalR real-time sync.
 
 ## Commands
 

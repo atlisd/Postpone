@@ -57,18 +57,18 @@ export async function refreshAccessToken(): Promise<void> {
 }
 
 export const api = ky.create({
-  prefixUrl: '/',
+  prefix: '/',
   credentials: 'include',
   hooks: {
     beforeRequest: [
-      (request) => {
+      ({ request }) => {
         if (accessToken) {
           request.headers.set('Authorization', `Bearer ${accessToken}`);
         }
       },
     ],
     afterResponse: [
-      async (request, _options, response) => {
+      async ({ request, response }) => {
         if (response.status === 401 && !request.url.includes('/api/auth/')) {
           if (!refreshPromise) {
             refreshPromise = refreshAccessToken().finally(() => {
