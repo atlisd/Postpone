@@ -47,4 +47,14 @@ public class SyncService(IHubContext<SyncHub> hub) : ISyncService
 
     public async Task FolderDeleted(Guid userId)
         => await hub.Clients.Group($"user:{userId}").SendAsync("FolderDeleted");
+
+    /// <summary>
+    /// A tag was renamed, recolored or deleted. Task responses embed tag name/color, so every
+    /// project with a task carrying the tag must refetch, plus the owner (sidebar tag list).
+    /// </summary>
+    public async Task TagsChanged(Guid userId, IEnumerable<Guid> projectIds)
+    {
+        var groups = projectIds.Distinct().Select(id => $"project:{id}").Append($"user:{userId}").ToList();
+        await hub.Clients.Groups(groups).SendAsync("TagsChanged");
+    }
 }

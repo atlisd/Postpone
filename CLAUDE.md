@@ -37,7 +37,7 @@ Use the `mcp__playwright__*` tools to navigate, interact, and verify behavior di
 
 - **No React Query** — components use direct `async/await` with `useState`/`useCallback` for data fetching. Manual `loading` state. Do NOT introduce React Query or SWR.
 - **No component library** — all UI built with Tailwind CSS v4 utility classes. No shadcn, MUI, or Radix. Icons from `lucide-react`, toasts from `sonner`.
-- **SignalR refetch pattern** — after mutations, backend calls `SyncService` which broadcasts to SignalR groups (`project:{id}`, `user:{id}`). Frontend calls `useSignalR(fetchData)` to auto-refetch. No optimistic updates, no client-side cache.
+- **SignalR refetch pattern** — after mutations, backend calls `SyncService` which broadcasts to SignalR groups (`project:{id}`, `user:{id}`). Frontend calls `useSignalR(fetchData)` to auto-refetch. No optimistic updates, no client-side cache. A new event name must also be added to `SYNC_EVENTS` in `client/src/lib/signalr.ts`, or clients ignore it. Anything embedded in task responses (e.g. tag name/color) must broadcast to every affected `project:{id}` group when it changes — see `SyncService.TagsChanged`.
 - **Access control** — every data endpoint must check `IProjectAccessService.CanAccessProjectAsync()` or `CanEditProjectAsync()` before returning/modifying data. Three tiers: owner → direct share → household member.
 - **Soft delete** — tasks use `IsDeleted` flag. Always filter `!t.IsDeleted` in queries.
 - **Recurring tasks** — dual-query pattern: non-recurring via SQL + recurring masters expanded in-memory via `RecurrenceService.ExpandOccurrencesAsync`, then merged. Virtual instances carry `occurrenceDate`.

@@ -3,9 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme, type ThemeMode } from '../../contexts/ThemeContext';
 import { updateProfile, setPushoverKey, changePassword, setNotificationPreferences } from '../../api/auth';
-import { Settings, Bell, Lock, Monitor, Sun, Moon, Users, Home, User, type LucideIcon } from 'lucide-react';
+import { Settings, Bell, Lock, Monitor, Sun, Moon, Users, Home, User, Tag, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLocale, SUPPORTED_LOCALES } from '../../contexts/LocaleContext';
+import { TagsSettings } from './TagsSettings';
 import { formatCountdown, DEFAULT_COUNTDOWN_PRECISION, COUNTDOWN_OFF } from '../../lib/dates';
 
 const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
@@ -26,11 +27,12 @@ const countdownSamples: { title: string; end: Date; timed: boolean }[] = [
 ];
 const precisionOptions = [1, 2, 3, COUNTDOWN_OFF] as const;
 
-type SettingsTab = 'profile' | 'appearance' | 'notifications' | 'password' | 'households' | 'admin';
+type SettingsTab = 'profile' | 'appearance' | 'notifications' | 'tags' | 'password' | 'households' | 'admin';
 const settingsTabs: { id: SettingsTab; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { id: 'profile', label: 'Profile', icon: User },
   { id: 'appearance', label: 'Appearance', icon: Monitor },
   { id: 'notifications', label: 'Notifications', icon: Bell },
+  { id: 'tags', label: 'Tags', icon: Tag },
   { id: 'password', label: 'Password', icon: Lock },
   { id: 'households', label: 'Households', icon: Home },
   { id: 'admin', label: 'Admin', icon: Users, adminOnly: true },
@@ -369,6 +371,9 @@ export function SettingsPage() {
         </div>
       </div>
       )}
+
+      {/* Tags */}
+      {activeTab === 'tags' && <TagsSettings />}
 
       {/* Households */}
       {activeTab === 'households' && (

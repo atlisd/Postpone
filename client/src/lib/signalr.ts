@@ -9,6 +9,7 @@ const SYNC_EVENTS = [
   'SubtaskUpdated',
   'ProjectUpdated', 'ProjectCreated', 'ProjectDeleted',
   'FolderCreated', 'FolderUpdated', 'FolderDeleted',
+  'TagsChanged',
 ];
 
 let connection: HubConnection | null = null;

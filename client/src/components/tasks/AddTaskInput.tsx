@@ -38,6 +38,9 @@ export function AddTaskInput({ onAdd }: AddTaskInputProps) {
   const [selectedTags, setSelectedTags] = useState<TagFull[]>([]);
   const [hashQuery, setHashQuery] = useState<HashQuery | null>(null);
   const [highlight, setHighlight] = useState(0);
+  // Inline "New tag" name field, shown when the user picks "New tag" on a bare `#`.
+  const [creatingTag, setCreatingTag] = useState(false);
+  const [newTagName, setNewTagName] = useState('');
 
   const fetchTags = useCallback(async () => {
     try {
@@ -72,8 +75,10 @@ export function AddTaskInput({ onAdd }: AddTaskInputProps) {
     : [];
   const canCreate =
     !!hashQuery && trimmedQuery.length > 0 && !allTags.some(t => t.name.toLowerCase() === lowerQuery);
-  const optionCount = suggestions.length + (canCreate ? 1 : 0);
-  const showSuggestions = focused && !!hashQuery && optionCount > 0;
+  // A bare `#` always offers "New tag" at the bottom, so users without tags can create one.
+  const showNewTagOption = !!hashQuery && trimmedQuery.length === 0;
+  const optionCount = suggestions.length + (canCreate || showNewTagOption ? 1 : 0);
+  const showSuggestions = (focused || creatingTag) && !!hashQuery && optionCount > 0;
 
   const updateHashQuery = (value: string, caret: number | null) => {
     const next = caret === null ? null : findHashQuery(value, caret);
@@ -108,22 +113,38 @@ export function AddTaskInput({ onAdd }: AddTaskInputProps) {
     removeHashToken(hashQuery);
   };
 
-  const createAndSelectTag = async () => {
-    if (!hashQuery || !trimmedQuery) return;
+  const createAndSelectTag = async (name: string) => {
+    const trimmed = name.trim();
+    if (!hashQuery || !trimmed) return;
     const q = hashQuery;
     try {
-      const tag = await createTag({ name: trimmedQuery });
-      setAllTags(prev => [...prev, tag]);
-      setSelectedTags(prev => [...prev, tag]);
+      const existing = allTags.find(t => t.name.toLowerCase() === trimmed.toLowerCase());
+      const tag = existing ?? (await createTag({ name: trimmed }));
+      if (!existing) setAllTags(prev => [...prev, tag]);
+      setSelectedTags(prev => (prev.some(t => t.id === tag.id) ? prev : [...prev, tag]));
+      setCreatingTag(false);
+      setNewTagName('');
       removeHashToken(q);
     } catch {
       toast.error('Failed to create tag');
     }
   };
 
+  const startNewTag = () => {
+    setNewTagName('');
+    setCreatingTag(true);
+  };
+
+  const cancelNewTag = () => {
+    setCreatingTag(false);
+    setNewTagName('');
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
   const chooseOption = (index: number) => {
     if (index < suggestions.length) selectTag(suggestions[index]);
-    else if (canCreate) createAndSelectTag();
+    else if (canCreate) createAndSelectTag(trimmedQuery);
+    else if (showNewTagOption) startNewTag();
   };
 
   const removeSelectedTag = (id: string) => {
@@ -143,8 +164,9 @@ export function AddTaskInput({ onAdd }: AddTaskInputProps) {
         return;
       }
       // With only the "Create tag" option (e.g. "Fix bug #12"), Enter still submits
-      // the task; Tab or a click is needed to create the tag.
-      if (e.key === 'Tab' || (e.key === 'Enter' && suggestions.length > 0)) {
+      // the task; Tab or a click is needed to create the tag. A bare `#` has nothing
+      // worth submitting, so Enter picks its "New tag" option.
+      if (e.key === 'Tab' || (e.key === 'Enter' && (suggestions.length > 0 || showNewTagOption))) {
         e.preventDefault();
         chooseOption(Math.min(highlight, optionCount - 1));
         return;
@@ -197,7 +219,7 @@ export function AddTaskInput({ onAdd }: AddTaskInputProps) {
     <form
       onSubmit={handleSubmit}
       className={`relative flex flex-col border-b transition-colors ${
-        focused
+        focused || creatingTag
           ? 'bg-blue-50/50 dark:bg-gray-800/50 border-blue-200 dark:border-gray-600'
           : 'border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/30'
       }`}
@@ -215,13 +237,24 @@ export function AddTaskInput({ onAdd }: AddTaskInputProps) {
             fetchTags();
           }}
           onBlur={() => setFocused(false)}
-          placeholder="Add a task... (# for tags)"
+          placeholder="Add a task..."
+          aria-description="Type # to add tags"
           role="combobox"
           aria-expanded={showSuggestions}
           aria-autocomplete="list"
           aria-controls="add-task-tag-suggestions"
           className="flex-1 text-sm bg-transparent text-gray-900 dark:text-white outline-none placeholder-gray-400"
         />
+        {!title && (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none select-none text-xs transition-opacity ${
+              focused ? 'opacity-100' : 'opacity-0'
+            } text-gray-300 dark:text-gray-600`}
+          >
+            <kbd className="font-sans px-1 rounded border border-gray-200 dark:border-gray-700">#</kbd> for tags
+          </span>
+        )}
         {title.trim() && (
           <button
             type="submit"
@@ -263,7 +296,7 @@ export function AddTaskInput({ onAdd }: AddTaskInputProps) {
               aria-selected={highlight === suggestions.length}
               onMouseDown={e => {
                 e.preventDefault();
-                createAndSelectTag();
+                createAndSelectTag(trimmedQuery);
               }}
               onMouseEnter={() => setHighlight(suggestions.length)}
               className={`flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer text-blue-600 dark:text-blue-400 ${
@@ -272,6 +305,56 @@ export function AddTaskInput({ onAdd }: AddTaskInputProps) {
             >
               <Plus size={12} className="flex-shrink-0" />
               <span className="truncate">Create tag "{trimmedQuery}"</span>
+            </li>
+          )}
+          {showNewTagOption && !creatingTag && (
+            <li
+              role="option"
+              aria-selected={highlight === suggestions.length}
+              onMouseDown={e => {
+                e.preventDefault();
+                startNewTag();
+              }}
+              onMouseEnter={() => setHighlight(suggestions.length)}
+              className={`flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer text-blue-600 dark:text-blue-400 ${
+                suggestions.length > 0 ? 'border-t border-gray-100 dark:border-gray-700 mt-1 pt-2' : ''
+              } ${highlight === suggestions.length ? 'bg-gray-100 dark:bg-gray-700' : ''}`}
+            >
+              <Plus size={12} className="flex-shrink-0" />
+              <span className="truncate">New tag</span>
+            </li>
+          )}
+          {showNewTagOption && creatingTag && (
+            <li
+              className={`flex items-center gap-2 px-3 py-1.5 text-sm ${
+                suggestions.length > 0 ? 'border-t border-gray-100 dark:border-gray-700 mt-1 pt-2' : ''
+              }`}
+            >
+              <Hash size={12} className="flex-shrink-0 text-gray-400" />
+              <input
+                autoFocus
+                value={newTagName}
+                onChange={e => setNewTagName(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    // Keep Enter from submitting the task form.
+                    e.preventDefault();
+                    e.stopPropagation();
+                    createAndSelectTag(newTagName);
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cancelNewTag();
+                  }
+                }}
+                onBlur={() => {
+                  setCreatingTag(false);
+                  setNewTagName('');
+                }}
+                placeholder="Tag name, Enter to add"
+                aria-label="New tag name"
+                className="flex-1 min-w-0 bg-transparent text-gray-900 dark:text-white outline-none placeholder-gray-400"
+              />
             </li>
           )}
         </ul>

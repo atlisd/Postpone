@@ -100,10 +100,17 @@ public class TagsController(TaskerDbContext db, IProjectAccessService access, IS
         var tag = await db.Tags.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
         if (tag is null) return NotFound();
 
-        if (request.Name is not null) tag.Name = request.Name;
+        if (request.Name is not null && request.Name != tag.Name)
+        {
+            var exists = await db.Tags.AnyAsync(t => t.UserId == userId && t.Name == request.Name && t.Id != id);
+            if (exists)
+                return Conflict(new { message = "Tag with this name already exists" });
+            tag.Name = request.Name;
+        }
         if (request.Color is not null) tag.Color = request.Color;
 
         await db.SaveChangesAsync();
+        await sync.TagsChanged(userId, await TaggedProjectIdsAsync(id));
         return Ok(new TagFullResponse(tag.Id, tag.Name, tag.Color, tag.CreatedAt));
     }
 
@@ -114,10 +121,20 @@ public class TagsController(TaskerDbContext db, IProjectAccessService access, IS
         var tag = await db.Tags.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
         if (tag is null) return NotFound();
 
+        // Collect affected projects before the cascade removes the task links.
+        var projectIds = await TaggedProjectIdsAsync(id);
         db.Tags.Remove(tag);
         await db.SaveChangesAsync();
+        await sync.TagsChanged(userId, projectIds);
         return NoContent();
     }
+
+    private Task<List<Guid>> TaggedProjectIdsAsync(Guid tagId) =>
+        db.TaskTags
+            .Where(tt => tt.TagId == tagId && !tt.Task.IsDeleted)
+            .Select(tt => tt.Task.ProjectId)
+            .Distinct()
+            .ToListAsync();
 
     [HttpPost("api/tasks/{taskId:guid}/tags")]
     public async Task<IActionResult> AddTagToTask(Guid taskId, [FromBody] AddTagToTaskRequest request)

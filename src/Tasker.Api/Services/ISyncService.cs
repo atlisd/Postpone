@@ -11,4 +11,5 @@ public interface ISyncService
     Task FolderCreated(Guid userId);
     Task FolderUpdated(Guid userId);
     Task FolderDeleted(Guid userId);
+    Task TagsChanged(Guid userId, IEnumerable<Guid> projectIds);
 }

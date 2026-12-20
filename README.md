@@ -27,7 +27,7 @@ Multiple user support where each user gets their own account (created by an admi
 - **Multi-Day Tasks** — optionally set an end date to span a task across multiple days; the task renders as a continuous chip across each day in the calendar week view
 - **Natural Language Input** — type dates inline when creating tasks: `tomorrow 5pm`, `next friday`, `tonight`, `apr 20`, `mon 9:30`, `in 90 days`, `in 2 weeks`, `in 6 months` — the date is parsed out and the task title is cleaned automatically
 - **Task Assignment** — assign tasks to household members
-- **Tags** — color-coded tags to categorize tasks across projects; create and assign tags from the task detail panel, or type `#` in the add-task input to pick (or create) a tag while typing; navigate to a tag to see all tagged tasks; manage tags (create, rename, recolor, delete) from the sidebar
+- **Tags** — color-coded tags to categorize tasks across projects; create and assign tags from the task detail panel, or type `#` in the add-task input to pick (or create) a tag while typing — the list always ends with a "New tag" item, so users with no tags yet can create one; navigate to a tag to see all tagged tasks; manage tags (create, rename, recolor, delete) from the sidebar, or review every tag — including ones not on any open task, which the sidebar hides — under Settings → Tags
 - **Dark mode** - Light or Dark mode, or Auto
 - **Countdown badges** - Tasks show a "time until due" badge (e.g. "in 1 wk 2 days"); choose 1–3 units of precision, or turn badges off, in **Settings → Appearance**
 
@@ -329,7 +329,7 @@ Internet ──▶ Cloudflare Edge ──▶ cloudflared container (outbound tun
 |--------|------|-------------|
 | GET | `/api/tags` | List tags (includes active task count) |
 | POST | `/api/tags` | Create tag |
-| PUT | `/api/tags/{id}` | Update tag (name, color) |
+| PUT | `/api/tags/{id}` | Update tag (name, color); 409 if the new name is already taken |
 | DELETE | `/api/tags/{id}` | Delete tag |
 | GET | `/api/tags/{id}/tasks` | List active tasks with this tag |
 | POST | `/api/tasks/{id}/tags` | Add tag to task |
