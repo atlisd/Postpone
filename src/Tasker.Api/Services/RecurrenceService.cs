@@ -117,6 +117,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
         task.DueDate ??= DateOnly.FromDateTime(DateTime.UtcNow);
 
         await db.SaveChangesAsync();
+        await RefreshSeriesCompletionAsync(taskId);
     }
 
     public async Task RemoveRecurrenceAsync(Guid taskId)
@@ -125,6 +126,8 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
         if (task is null) return;
 
         task.Rrule = null;
+        // The series' completion history is deleted below, so the plain task starts out open
+        task.CompletedAt = null;
 
         // Delete all exceptions for this series
         var exceptions = await db.RecurrenceExceptions
@@ -140,6 +143,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
         var exception = await GetOrCreateExceptionAsync(seriesId, occurrenceDate);
         exception.CompletedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
+        await RefreshSeriesCompletionAsync(seriesId);
         return exception;
     }
 
@@ -157,6 +161,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
             db.RecurrenceExceptions.Remove(exception);
 
         await db.SaveChangesAsync();
+        await RefreshSeriesCompletionAsync(seriesId);
     }
 
     public async Task SkipOccurrenceAsync(Guid seriesId, DateOnly occurrenceDate)
@@ -164,6 +169,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
         var exception = await GetOrCreateExceptionAsync(seriesId, occurrenceDate);
         exception.IsSkipped = true;
         await db.SaveChangesAsync();
+        await RefreshSeriesCompletionAsync(seriesId);
     }
 
     public async Task<RecurrenceException> EditOccurrenceAsync(
@@ -265,6 +271,8 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
 
         db.Tasks.Add(newTask);
         await db.SaveChangesAsync();
+        // The original now ends the day before fromDate, so it may have no open occurrences left
+        await RefreshSeriesCompletionAsync(original.Id);
 
         return (original, newTask);
     }
@@ -309,10 +317,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
     /// </summary>
     private static Func<DateOnly, int>? BuildRemainingCounter(TodoTask master)
     {
-        var parts = master.Rrule!.Split(';');
-        var bounded = parts.Any(p => p.StartsWith("UNTIL=", StringComparison.OrdinalIgnoreCase)
-                                  || p.StartsWith("COUNT=", StringComparison.OrdinalIgnoreCase));
-        if (!bounded) return null;
+        if (!IsBounded(master.Rrule!)) return null;
 
         var seriesStart = master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var calEvent = new CalendarEvent
@@ -444,6 +449,45 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
         };
         db.RecurrenceExceptions.Add(exception);
         return exception;
+    }
+
+    public async Task RefreshSeriesCompletionAsync(Guid seriesId)
+    {
+        var master = await db.Tasks
+            .Include(t => t.RecurrenceExceptions)
+            .FirstOrDefaultAsync(t => t.Id == seriesId && !t.IsDeleted);
+        if (master?.Rrule is null) return;
+
+        bool finished;
+        try { finished = IsSeriesFinished(master); }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not evaluate completion of series {TaskId} with RRULE {Rrule}", master.Id, master.Rrule);
+            return;
+        }
+
+        if (finished == master.CompletedAt is not null) return;
+        master.CompletedAt = finished ? DateTime.UtcNow : null;
+        await db.SaveChangesAsync();
+    }
+
+    private static bool IsBounded(string rrule) =>
+        rrule.Split(';').Any(p => p.StartsWith("UNTIL=", StringComparison.OrdinalIgnoreCase)
+                               || p.StartsWith("COUNT=", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// A bounded series (UNTIL or COUNT) is finished when every occurrence is completed or skipped.
+    /// Open-ended series never finish.
+    /// </summary>
+    private static bool IsSeriesFinished(TodoTask master)
+    {
+        if (!IsBounded(master.Rrule!)) return false;
+
+        var exceptionsByDate = master.RecurrenceExceptions
+            .GroupBy(e => e.OriginalDate)
+            .ToDictionary(g => g.Key, g => g.First());
+        var seriesStart = master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        return FindNextOpenOccurrence(master, seriesStart.AddDays(-1), exceptionsByDate) is null;
     }
 
     private static bool IsEmptyException(RecurrenceException e)

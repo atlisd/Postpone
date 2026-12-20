@@ -25,6 +25,13 @@ public interface IRecurrenceService
     Task RemoveRecurrenceAsync(Guid taskId);
 
     /// <summary>
+    /// Keep a recurring task's own CompletedAt in step with its series: set when a bounded series
+    /// (UNTIL or COUNT) has no open occurrence left, cleared otherwise. The occurrence mutations
+    /// call this themselves; call it after changing a series' start date or rule elsewhere.
+    /// </summary>
+    Task RefreshSeriesCompletionAsync(Guid seriesId);
+
+    /// <summary>
     /// Complete a single occurrence of a recurring task.
     /// </summary>
     Task<RecurrenceException> CompleteOccurrenceAsync(Guid seriesId, DateOnly occurrenceDate);

@@ -150,6 +150,7 @@ public class TasksController(TaskerDbContext db, IProjectAccessService access, I
         if (request.SkipNotification.HasValue) task.SkipNotification = request.SkipNotification.Value;
 
         await db.SaveChangesAsync();
+        if (task.Rrule is not null) await recurrenceService.RefreshSeriesCompletionAsync(id);
 
         var result = await GetTaskResponse(id);
         await sync.TaskUpdated(task.ProjectId, result);
@@ -255,6 +256,7 @@ public class TasksController(TaskerDbContext db, IProjectAccessService access, I
 
         task.DueDate = request.DueDate;
         await db.SaveChangesAsync();
+        if (task.Rrule is not null) await recurrenceService.RefreshSeriesCompletionAsync(id);
 
         var result = await GetTaskResponse(id);
         await sync.TaskUpdated(task.ProjectId, result);

@@ -49,6 +49,54 @@ public class RecurrenceServiceTests
         Assert.DoesNotContain(result, r => r.CompletedAt == null);
     }
 
+    // Regression: completing every occurrence of a bounded series left the master's CompletedAt null,
+    // so the sidebar tag count (which counts masters) showed 1 while the tag's task list was empty.
+    [Fact]
+    public async Task CompletingLastOpenOccurrence_ClosesBoundedSeries_AndUncompleteReopens()
+    {
+        await using var db = CreateDb();
+        var start = new DateOnly(2026, 12, 29);
+        var taskId = Seed(db, "FREQ=DAILY;UNTIL=20261231", seriesStart: start);
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+
+        await service.CompleteOccurrenceAsync(taskId, start);
+        await service.SkipOccurrenceAsync(taskId, start.AddDays(1));
+        Assert.Null((await db.Tasks.SingleAsync()).CompletedAt);
+
+        await service.CompleteOccurrenceAsync(taskId, start.AddDays(2));
+        Assert.NotNull((await db.Tasks.SingleAsync()).CompletedAt);
+
+        await service.UncompleteOccurrenceAsync(taskId, start);
+        Assert.Null((await db.Tasks.SingleAsync()).CompletedAt);
+    }
+
+    [Fact]
+    public async Task ExtendingFinishedSeries_ReopensIt()
+    {
+        await using var db = CreateDb();
+        var start = new DateOnly(2026, 12, 30);
+        var taskId = Seed(db, "FREQ=DAILY;COUNT=1", seriesStart: start);
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+
+        await service.CompleteOccurrenceAsync(taskId, start);
+        Assert.NotNull((await db.Tasks.SingleAsync()).CompletedAt);
+
+        await service.SetRecurrenceAsync(taskId, "FREQ=DAILY;COUNT=3");
+        Assert.Null((await db.Tasks.SingleAsync()).CompletedAt);
+    }
+
+    [Fact]
+    public async Task OpenEndedSeries_NeverCloses()
+    {
+        await using var db = CreateDb();
+        var start = new DateOnly(2026, 12, 30);
+        var taskId = Seed(db, "FREQ=DAILY", seriesStart: start);
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+
+        await service.CompleteOccurrenceAsync(taskId, start);
+        Assert.Null((await db.Tasks.SingleAsync()).CompletedAt);
+    }
+
     private static TaskerDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<TaskerDbContext>()
