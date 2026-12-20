@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, deleteProjectsByPrefix } from './fixtures';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
@@ -35,7 +35,10 @@ async function openTaskDetailPanel(page: Page, title: string) {
 let projectUrl = '';
 
 test.describe('Hide from calendar', () => {
-  test.beforeAll(async ({ browser }) => {
+  test.beforeAll(async ({ browser, request }) => {
+    // Remove projects orphaned by earlier interrupted runs
+    await deleteProjectsByPrefix(request, 'Hide Cal Project ');
+
     const { ctx, pg } = await loginAndGetPage(browser);
     const sidebar = pg.locator('aside');
 
@@ -80,18 +83,8 @@ test.describe('Hide from calendar', () => {
     await ctx.close();
   });
 
-  test.afterAll(async ({ browser }) => {
-    const { ctx, pg } = await loginAndGetPage(browser);
-    const sidebar = pg.locator('aside');
-    pg.on('dialog', dialog => dialog.accept());
-    const entry = sidebar.locator(`[href*="/app/projects/"]`, { hasText: PROJECT_NAME }).locator('..');
-    if (await entry.count() > 0) {
-      await entry.hover();
-      await entry.locator('button').last().click();
-      await pg.getByRole('button', { name: 'Delete' }).click();
-      await expect(pg).toHaveURL(/\/app\/today/, { timeout: 10000 });
-    }
-    await ctx.close();
+  test.afterAll(async ({ request }) => {
+    await deleteProjectsByPrefix(request, 'Hide Cal Project ');
   });
 
   test('task appears on calendar when not hidden', async ({ page }) => {

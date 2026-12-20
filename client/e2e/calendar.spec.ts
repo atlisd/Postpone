@@ -1,27 +1,5 @@
-import { test, expect } from './fixtures';
-import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test';
-
-const TEST_EMAIL = process.env.TEST_EMAIL ?? 'admin@example.com';
-const TEST_PASSWORD = process.env.TEST_PASSWORD ?? 'admin123';
-
-async function deleteOrphanedCalProjects(request: APIRequestContext): Promise<void> {
-  const loginRes = await request.post('/api/auth/login', {
-    data: { email: TEST_EMAIL, password: TEST_PASSWORD },
-  });
-  if (!loginRes.ok()) return;
-  const token: string = (await loginRes.json()).accessToken;
-
-  const projectsRes = await request.get('/api/projects', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!projectsRes.ok()) return;
-  const projects: Array<{ id: string; name: string }> = await projectsRes.json();
-  for (const p of projects.filter(p => p.name.startsWith('Cal Project '))) {
-    await request.delete(`/api/projects/${p.id}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  }
-}
+import { test, expect, deleteProjectsByPrefix } from './fixtures';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -47,7 +25,7 @@ async function loginAndGetPage(browser: Browser): Promise<{ ctx: BrowserContext;
 test.describe('Calendar', () => {
   test.beforeAll(async ({ browser, request }) => {
     // Clean up orphaned Cal Project entries from previous failed runs
-    await deleteOrphanedCalProjects(request);
+    await deleteProjectsByPrefix(request, 'Cal Project ');
 
     const { ctx, pg } = await loginAndGetPage(browser);
     const sidebar = pg.locator('aside');
@@ -60,18 +38,8 @@ test.describe('Calendar', () => {
     await ctx.close();
   });
 
-  test.afterAll(async ({ browser }) => {
-    const { ctx, pg } = await loginAndGetPage(browser);
-    const sidebar = pg.locator('aside');
-    pg.on('dialog', dialog => dialog.accept());
-    const entry = sidebar.locator(`[href*="/app/projects/"]`, { hasText: CAL_PROJECT }).locator('..');
-    if (await entry.count() > 0) {
-      await entry.hover();
-      await entry.locator('button').last().click();
-      await pg.getByRole('button', { name: 'Delete' }).click();
-      await expect(pg).toHaveURL(/\/app\/today/, { timeout: 10000 });
-    }
-    await ctx.close();
+  test.afterAll(async ({ request }) => {
+    await deleteProjectsByPrefix(request, 'Cal Project ');
   });
 
   test('calendar renders with navigation and view picker', async ({ page }) => {
@@ -226,7 +194,10 @@ test.describe('Calendar', () => {
     await page.mouse.move(chipBB.x + chipBB.width / 2, chipBB.y + chipBB.height / 2);
     await page.mouse.down();
     await page.mouse.move(chipBB.x + chipBB.width / 2, chipBB.y + chipBB.height / 2 + 5);
-    await page.mouse.move(tomorrowBB.x + tomorrowBB.width / 2, tomorrowBB.y + tomorrowBB.height - 2, { steps: 30 });
+    // Aim at the cell centre: near the cell's bottom edge the pointer sits inside dnd-kit's
+    // auto-scroll zone (outer 20% of the scroll container), the grid scrolls mid-drag, and
+    // pointerWithin then resolves the drop to the row below.
+    await page.mouse.move(tomorrowBB.x + tomorrowBB.width / 2, tomorrowBB.y + tomorrowBB.height / 2, { steps: 30 });
     await page.mouse.up();
     await page.waitForTimeout(1000);
 

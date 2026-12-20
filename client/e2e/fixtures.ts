@@ -22,3 +22,52 @@ export const test = base.extend<{ authenticatedPage: ReturnType<typeof base['ext
 });
 
 export { expect };
+
+/**
+ * Delete every project whose name starts with one of the given prefixes, via the API.
+ *
+ * Use this for afterAll/beforeAll cleanup instead of clicking through the sidebar: a fresh
+ * login restores the last route (often /app/calendar, where the sidebar is collapsed to
+ * icons), so UI-based cleanup silently finds nothing and test projects pile up across runs.
+ */
+export async function deleteProjectsByPrefix(
+  request: import('@playwright/test').APIRequestContext,
+  ...prefixes: string[]
+): Promise<void> {
+  const loginRes = await request.post('/api/auth/login', {
+    data: { email: TEST_EMAIL, password: TEST_PASSWORD },
+  });
+  if (!loginRes.ok()) throw new Error(`cleanup login failed: ${loginRes.status()}`);
+  const headers = { Authorization: `Bearer ${(await loginRes.json()).accessToken}` };
+
+  const projectsRes = await request.get('/api/projects', { headers });
+  if (!projectsRes.ok()) throw new Error(`cleanup project list failed: ${projectsRes.status()}`);
+  const projects: Array<{ id: string; name: string }> = await projectsRes.json();
+  for (const p of projects.filter(p => prefixes.some(prefix => p.name.startsWith(prefix)))) {
+    await request.delete(`/api/projects/${p.id}`, { headers });
+  }
+}
+
+/**
+ * Set the test account's "Hide completed in calendar" preference via the API and return the
+ * previous value, so a spec can restore it in afterAll. AppName is re-sent because
+ * PUT /api/auth/me assigns it unconditionally (omitting it would clear it).
+ */
+export async function setHideCompletedInCalendar(
+  request: import('@playwright/test').APIRequestContext,
+  value: boolean,
+): Promise<boolean> {
+  const loginRes = await request.post('/api/auth/login', {
+    data: { email: TEST_EMAIL, password: TEST_PASSWORD },
+  });
+  if (!loginRes.ok()) throw new Error(`preference login failed: ${loginRes.status()}`);
+  const headers = { Authorization: `Bearer ${(await loginRes.json()).accessToken}` };
+
+  const me = await (await request.get('/api/auth/me', { headers })).json();
+  const res = await request.put('/api/auth/me', {
+    headers,
+    data: { hideCompletedInCalendar: value, appName: me.appName ?? null },
+  });
+  if (!res.ok()) throw new Error(`preference update failed: ${res.status()}`);
+  return !!me.hideCompletedInCalendar;
+}

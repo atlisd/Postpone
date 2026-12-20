@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, deleteProjectsByPrefix } from './fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -70,7 +70,10 @@ async function drag(page: import('@playwright/test').Page, source: import('@play
 let projectUrl = '';
 
 test.describe('Recurring task reschedule modal', () => {
-  test.beforeAll(async ({ browser }) => {
+  test.beforeAll(async ({ browser, request }) => {
+    // Remove projects orphaned by earlier interrupted runs
+    await deleteProjectsByPrefix(request, 'Reschedule Test ');
+
     // Create project + recurring task via UI (serial, runs once)
     const ctx = await browser.newContext();
     const pg = await ctx.newPage();
@@ -116,25 +119,8 @@ test.describe('Recurring task reschedule modal', () => {
     await ctx.close();
   });
 
-  test.afterAll(async ({ browser }) => {
-    const ctx = await browser.newContext();
-    const pg = await ctx.newPage();
-    await pg.goto('/login');
-    await pg.getByLabel('Email').fill(process.env.TEST_EMAIL ?? 'admin@example.com');
-    await pg.getByLabel('Password').fill(process.env.TEST_PASSWORD ?? 'admin123');
-    await pg.getByRole('button', { name: /sign in/i }).click();
-    await expect(pg).toHaveURL(/\/app/, { timeout: 10000 });
-
-    const sidebar = pg.locator('aside');
-    pg.on('dialog', dialog => dialog.accept());
-    const entry = sidebar.locator(`[href*="/app/projects/"]`, { hasText: PROJECT_NAME }).locator('..');
-    if (await entry.count() > 0) {
-      await entry.hover();
-      await entry.locator('button').last().click();
-      await pg.getByRole('button', { name: 'Delete' }).click();
-      await expect(pg).toHaveURL(/\/app\/today/, { timeout: 10000 });
-    }
-    await ctx.close();
+  test.afterAll(async ({ request }) => {
+    await deleteProjectsByPrefix(request, 'Reschedule Test ');
   });
 
   test('dragging a recurring occurrence shows the reschedule modal', async ({ page }) => {

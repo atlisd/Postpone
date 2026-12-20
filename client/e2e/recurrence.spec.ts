@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, deleteProjectsByPrefix, setHideCompletedInCalendar } from './fixtures';
 import type { Page, Browser, BrowserContext } from '@playwright/test';
 
 async function loginAndGetPage(browser: Browser): Promise<{ ctx: BrowserContext; pg: Page }> {
@@ -17,6 +17,18 @@ const PROJECT_NAME = `Recurrence Project ${TS}`;
 const TASK_TITLE = `Recurring Task ${TS}`;
 
 let projectUrl = '';
+let prevHideCompleted = false;
+
+/**
+ * Open the calendar filtered to this spec's project, so assertions on a day cell are not
+ * defeated by other projects' chips pushing ours into the "+N more" overflow.
+ */
+async function gotoCalendarForProject(page: Page) {
+  const projectId = new URL(projectUrl).pathname.split('/').pop()!;
+  await page.goto('/app/calendar');
+  await page.evaluate(id => localStorage.setItem('calendar-project-filter', JSON.stringify([id])), projectId);
+  await page.reload();
+}
 
 function pad(n: number) {
   return String(n).padStart(2, '0');
@@ -43,7 +55,12 @@ async function openTaskDetailPanel(page: Page, title: string) {
 test.describe.configure({ mode: 'serial' });
 
 test.describe('Recurrence', () => {
-  test.beforeAll(async ({ browser }) => {
+  test.beforeAll(async ({ browser, request }) => {
+    // Remove projects orphaned by earlier interrupted runs
+    await deleteProjectsByPrefix(request, 'Recurrence Project ');
+    // These tests assert completed occurrences render (struck out) on the calendar
+    prevHideCompleted = await setHideCompletedInCalendar(request, false);
+
     const { ctx, pg } = await loginAndGetPage(browser);
     const sidebar = pg.locator('aside');
 
@@ -79,18 +96,9 @@ test.describe('Recurrence', () => {
     await ctx.close();
   });
 
-  test.afterAll(async ({ browser }) => {
-    const { ctx, pg } = await loginAndGetPage(browser);
-    const sidebar = pg.locator('aside');
-    pg.on('dialog', dialog => dialog.accept());
-    const entry = sidebar.locator(`[href*="/app/projects/"]`, { hasText: PROJECT_NAME }).locator('..');
-    if (await entry.count() > 0) {
-      await entry.hover();
-      await entry.locator('button').last().click();
-      await pg.getByRole('button', { name: 'Delete' }).click();
-      await expect(pg).toHaveURL(/\/app\/today/, { timeout: 10000 });
-    }
-    await ctx.close();
+  test.afterAll(async ({ request }) => {
+    await deleteProjectsByPrefix(request, 'Recurrence Project ');
+    await setHideCompletedInCalendar(request, prevHideCompleted);
   });
 
   test('recurring task appears in project view with occurrence date', async ({ page }) => {
@@ -103,7 +111,7 @@ test.describe('Recurrence', () => {
   });
 
   test('recurring task shows in calendar on multiple days', async ({ page }) => {
-    await page.goto('/app/calendar');
+    await gotoCalendarForProject(page);
 
     // Switch to Month view
     const viewPickerBtn = page.locator('button').filter({ has: page.locator('svg') }).filter({ hasText: /month|week|day/i }).first();
@@ -144,7 +152,7 @@ test.describe('Recurrence', () => {
 
   test('completion in project view reflects in calendar view', async ({ page }) => {
     // The first occurrence (today) was completed in the previous test
-    await page.goto('/app/calendar');
+    await gotoCalendarForProject(page);
 
     // Switch to Month view
     const viewPickerBtn = page.locator('button').filter({ has: page.locator('svg') }).filter({ hasText: /month|week|day/i }).first();
@@ -164,7 +172,7 @@ test.describe('Recurrence', () => {
 
   test('completing in calendar view reflects in project view', async ({ page }) => {
     // Navigate to calendar and complete tomorrow's occurrence via chip -> detail panel
-    await page.goto('/app/calendar');
+    await gotoCalendarForProject(page);
 
     const viewPickerBtn = page.locator('button').filter({ has: page.locator('svg') }).filter({ hasText: /month|week|day/i }).first();
     await viewPickerBtn.click();
