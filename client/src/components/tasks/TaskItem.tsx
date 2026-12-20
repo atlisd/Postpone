@@ -6,6 +6,7 @@ import { useLocale } from '../../contexts/LocaleContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { RemainingOccurrencesBadge } from './RemainingOccurrencesBadge';
 
 interface TaskItemProps {
   task: TaskResponse;
@@ -108,6 +109,7 @@ export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showPro
 
         {/* Meta: project + date — right side on desktop, below on mobile */}
         <div className="flex items-center gap-2 mt-0.5 sm:mt-0 sm:ml-auto flex-shrink-0 flex-wrap sm:flex-nowrap">
+          <RemainingOccurrencesBadge task={task} />
           {task.tags.map(tag => (
             <span key={tag.id} className="text-xs px-1.5 py-0.5 rounded" style={{ backgroundColor: tag.color + '20', color: tag.color }}>
               {tag.name}

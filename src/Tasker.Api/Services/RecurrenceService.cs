@@ -33,6 +33,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
             try
             {
                 var occurrences = GetOccurrences(master.Rrule!, master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow), rangeStart, rangeEnd);
+                var remaining = BuildRemainingCounter(master);
 
                 // If the series hasn't started yet (first occurrence is beyond rangeEnd),
                 // surface the master at its DueDate so it doesn't vanish from task lists.
@@ -41,7 +42,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
                     var seriesStart = master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
                     if (seriesStart > rangeEnd)
                     {
-                        result.Add(BuildOccurrenceResponse(master, seriesStart, null));
+                        result.Add(BuildOccurrenceResponse(master, seriesStart, null, remaining?.Invoke(seriesStart)));
                     }
                     continue;
                 }
@@ -65,7 +66,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
 
                     if (exception is { IsSkipped: true }) continue;
 
-                    var response = BuildOccurrenceResponse(master, occurrenceDate, exception);
+                    var response = BuildOccurrenceResponse(master, occurrenceDate, exception, remaining?.Invoke(occurrenceDate));
                     result.Add(response);
                 }
 
@@ -73,7 +74,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
                 foreach (var ex in rescheduledIntoRange)
                 {
                     if (ex.IsSkipped) continue;
-                    var response = BuildOccurrenceResponse(master, ex.OriginalDate, ex);
+                    var response = BuildOccurrenceResponse(master, ex.OriginalDate, ex, remaining?.Invoke(ex.OriginalDate));
                     result.Add(response);
                 }
 
@@ -86,7 +87,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
                     if (next is { } nextDate)
                     {
                         exceptionsByDate.TryGetValue(nextDate, out var nextException);
-                        result.Add(BuildOccurrenceResponse(master, nextDate, nextException));
+                        result.Add(BuildOccurrenceResponse(master, nextDate, nextException, remaining?.Invoke(nextDate)));
                     }
                 }
             }
@@ -294,7 +295,48 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
         await db.SaveChangesAsync();
     }
 
-    private TaskResponse BuildOccurrenceResponse(TodoTask master, DateOnly occurrenceDate, RecurrenceException? exception)
+    /// <summary>
+    /// "N left" badges only matter for the near future, so remaining-occurrence counts stop here;
+    /// anything beyond is reported as "more than <see cref="RemainingOccurrencesCap"/>".
+    /// </summary>
+    public const int RemainingOccurrencesCap = 99;
+
+    /// <summary>
+    /// For a bounded series (UNTIL or COUNT), returns a function giving the number of non-skipped
+    /// occurrences from a given original occurrence date to the end of the series, inclusive,
+    /// counted only up to <see cref="RemainingOccurrencesCap"/> + 1 (meaning "more than the cap").
+    /// Returns null for open-ended series.
+    /// </summary>
+    private static Func<DateOnly, int>? BuildRemainingCounter(TodoTask master)
+    {
+        var parts = master.Rrule!.Split(';');
+        var bounded = parts.Any(p => p.StartsWith("UNTIL=", StringComparison.OrdinalIgnoreCase)
+                                  || p.StartsWith("COUNT=", StringComparison.OrdinalIgnoreCase));
+        if (!bounded) return null;
+
+        var seriesStart = master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var calEvent = new CalendarEvent
+        {
+            DtStart = new CalDateTime(seriesStart.Year, seriesStart.Month, seriesStart.Day),
+        };
+        calEvent.RecurrenceRules.Add(new RecurrencePattern(master.Rrule!));
+        var calendar = new Ical.Net.Calendar();
+        calendar.Events.Add(calEvent);
+
+        var skipped = master.RecurrenceExceptions
+            .Where(e => e.IsSkipped)
+            .Select(e => e.OriginalDate)
+            .ToHashSet();
+
+        return from => calendar.GetOccurrences(new CalDateTime(from.Year, from.Month, from.Day))
+            .Select(o => DateOnly.FromDateTime(o.Period.StartTime.Value))
+            .Where(d => d >= from && !skipped.Contains(d))
+            .Distinct()
+            .Take(RemainingOccurrencesCap + 1)
+            .Count();
+    }
+
+    private TaskResponse BuildOccurrenceResponse(TodoTask master, DateOnly occurrenceDate, RecurrenceException? exception, int? remainingOccurrences = null)
     {
         var effectiveDueDate = exception?.OverriddenDueDate ?? occurrenceDate;
         DateTime? effectiveDueDateTime;
@@ -383,7 +425,9 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
             reminders,
             master.SortOrder,
             master.CreatedAt,
-            master.UpdatedAt);
+            master.UpdatedAt,
+            remainingOccurrences is { } r ? Math.Min(r, RemainingOccurrencesCap) : null,
+            remainingOccurrences > RemainingOccurrencesCap);
     }
 
     private async Task<RecurrenceException> GetOrCreateExceptionAsync(Guid seriesId, DateOnly occurrenceDate)

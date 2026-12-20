@@ -100,6 +100,10 @@ export interface TaskResponse {
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
+  /** Bounded recurring series only: occurrences left including this one. */
+  remainingOccurrences?: number | null;
+  /** True when more occurrences remain than remainingOccurrences (shown as "N+ left"). */
+  remainingOccurrencesCapped?: boolean;
 }
 
 export interface SubtaskResponse {

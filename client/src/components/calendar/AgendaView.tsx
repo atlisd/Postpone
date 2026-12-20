@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { format, addDays, isToday, isPast, parseISO } from 'date-fns';
 import type { Locale } from 'date-fns';
 import { Repeat } from 'lucide-react';
+import { RemainingOccurrencesBadge } from '../tasks/RemainingOccurrencesBadge';
 import { getCalendarTasks } from '../../api/calendar';
 import type { TaskResponse } from '../../types/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -221,6 +222,8 @@ export function AgendaView({ selectedProjectIds, onSelectTask, onAddTask, todayT
                     >
                       <span className="truncate flex-1">{task.title}</span>
                     </div>
+
+                    <RemainingOccurrencesBadge task={task} />
 
                     {/* Recurring indicator */}
                     {task.rrule && (

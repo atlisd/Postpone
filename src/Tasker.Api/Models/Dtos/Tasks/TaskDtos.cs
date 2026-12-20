@@ -58,7 +58,9 @@ public record TaskResponse(
     List<ReminderResponse> Reminders,
     int SortOrder,
     DateTime CreatedAt,
-    DateTime UpdatedAt)
+    DateTime UpdatedAt,
+    int? RemainingOccurrences = null, // bounded series only: occurrences left including this one, capped
+    bool RemainingOccurrencesCapped = false) // true when more remain than RemainingOccurrences shows
 {
     public static readonly Expression<Func<TodoTask, TaskResponse>> Projection = t => new TaskResponse(
         t.Id,
@@ -86,7 +88,9 @@ public record TaskResponse(
         t.Reminders.Select(r => new ReminderResponse(r.Id, r.OffsetMinutes)).ToList(),
         t.SortOrder,
         t.CreatedAt,
-        t.UpdatedAt);
+        t.UpdatedAt,
+        null, // RemainingOccurrences — computed only for expanded occurrences
+        false);
 }
 
 public record ReorderTasksRequest(List<Guid> OrderedIds);
