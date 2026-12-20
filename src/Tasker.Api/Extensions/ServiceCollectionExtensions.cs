@@ -1,13 +1,14 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using FluentValidation;
-using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Tasker.Api.Data;
+using Tasker.Api.Filters;
 using Tasker.Api.Services;
 using Tasker.Api.Validators;
 
@@ -58,9 +59,11 @@ public static class ServiceCollectionExtensions
 
         services.AddAuthorization();
 
-        // FluentValidation
-        services.AddFluentValidationAutoValidation();
+        // FluentValidation — validators run via FluentValidationActionFilter before
+        // [ApiController]'s automatic 400 response.
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
+        services.Configure<MvcOptions>(options =>
+            options.Filters.Add<FluentValidationActionFilter>(FluentValidationActionFilter.FilterOrder));
 
         // Rate limiting — both policies partition by client IP so limits are per-user, not global.
         services.AddRateLimiter(options =>

@@ -47,7 +47,7 @@ Use the `mcp__playwright__*` tools to navigate, interact, and verify behavior di
 ## Adding a Backend Endpoint
 
 1. **DTOs** — add request/response `record` types in `Models/Dtos/{Feature}/{Feature}Dtos.cs`
-2. **Validator** — add `AbstractValidator<T>` in `Validators/{Feature}Validators.cs` (auto-discovered by FluentValidation)
+2. **Validator** — add `AbstractValidator<T>` in `Validators/{Feature}Validators.cs` (auto-registered; `Filters/FluentValidationActionFilter` runs it on action arguments and returns the standard 400 ValidationProblemDetails)
 3. **Entity** (if new) — create in `Models/Entities/`, add `DbSet` to `Data/TaskerDbContext.cs`, add `IEntityTypeConfiguration` in `Data/Configurations/`
 4. **Migration** (if schema changed) — `dotnet ef migrations add {Name} --project src/Tasker.Api`
 5. **Controller** — `[ApiController] [Authorize]` with primary constructor DI: `(TaskerDbContext db, IProjectAccessService access, ISyncService sync)`. Use `User.GetUserId()` extension for current user.
