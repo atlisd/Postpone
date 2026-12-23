@@ -19,6 +19,59 @@ async function fetchDeployedVersion(): Promise<string | null> {
   }
 }
 
+// Set once the service worker is registered; shared with the manual check below.
+let applyUpdate: (() => void) | null = null
+
+// The fixed id means a manual check re-shows a dismissed toast, and never stacks
+// a second one on top of a toast that is still open.
+function showUpdateToast(onUpdate: () => void) {
+  toast.info('A new version is available', {
+    id: 'app-update',
+    action: { label: 'Update', onClick: onUpdate },
+    duration: Infinity,
+  })
+}
+
+// Resolves once a worker that is still downloading has finished installing, so
+// that "Update" always has a waiting worker to activate.
+function waitForInstall(worker: ServiceWorker): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const check = () => {
+      if (worker.state === 'redundant') reject(new Error('Service worker install failed'))
+      else if (worker.state !== 'installing') resolve()
+      else return
+      worker.removeEventListener('statechange', check)
+    }
+    worker.addEventListener('statechange', check)
+    check()
+  })
+}
+
+/** User-initiated update check. Shows the update toast if a newer build is deployed. */
+export async function checkForUpdate(): Promise<'available' | 'current' | 'failed'> {
+  const deployed = await fetchDeployedVersion()
+  if (deployed === null) return 'failed'
+  if (deployed === __APP_VERSION__) return 'current'
+
+  try {
+    // navigator.serviceWorker is undefined on insecure origins (plain-http LAN)
+    const registration = await navigator.serviceWorker?.getRegistration()
+    if (registration) {
+      await registration.update()
+      if (registration.installing) await waitForInstall(registration.installing)
+    }
+    showUpdateToast(() => {
+      // Nothing waiting means there is no worker, or another tab already
+      // activated the new one; either way a plain reload loads the new build.
+      if (registration?.waiting && applyUpdate) applyUpdate()
+      else window.location.reload()
+    })
+    return 'available'
+  } catch {
+    return 'failed'
+  }
+}
+
 export function useVersionCheck() {
   const shown = useRef(false)
 
@@ -47,10 +100,7 @@ export function useVersionCheck() {
 
         if (shown.current) return
         shown.current = true
-        toast.info('A new version is available', {
-          action: { label: 'Update', onClick: () => updateSW(true) },
-          duration: Infinity,
-        })
+        showUpdateToast(() => updateSW(true))
       },
       onRegisteredSW(_swUrl, registration) {
         if (!registration) return
@@ -60,5 +110,6 @@ export function useVersionCheck() {
         setInterval(() => { registration.update().catch(() => {}) }, POLL_MS)
       },
     })
+    applyUpdate = () => updateSW(true)
   }, [])
 }

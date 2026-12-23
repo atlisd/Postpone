@@ -57,6 +57,7 @@ Multiple user support where each user gets their own account (created by an admi
 ### Mobile & PWA
 - **Mobile-First Design** — responsive layout with hamburger sidebar and full-screen modals on mobile
 - **PWA Ready** — installable as a home screen app with offline caching via service worker
+- **Update Check** — prompts when a new build is deployed; can also be checked manually from Settings
 - **Native Client Support** — bearer-token auth with body-delivered refresh tokens and per-device session labels, so native iOS/iPadOS apps can use the same API
 
 ## Tech Stack

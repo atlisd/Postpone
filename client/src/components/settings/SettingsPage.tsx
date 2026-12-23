@@ -3,9 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme, type ThemeMode } from '../../contexts/ThemeContext';
 import { updateProfile, setPushoverKey, changePassword, setNotificationPreferences } from '../../api/auth';
-import { Settings, Bell, Lock, Monitor, Sun, Moon, Users, Home, User, Tag, type LucideIcon } from 'lucide-react';
+import { Settings, Bell, Lock, Monitor, Sun, Moon, Users, Home, User, Tag, RefreshCw, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLocale, SUPPORTED_LOCALES } from '../../contexts/LocaleContext';
+import { checkForUpdate } from '../../hooks/useVersionCheck';
 import { TagsSettings } from './TagsSettings';
 import { formatCountdown, DEFAULT_COUNTDOWN_PRECISION, COUNTDOWN_OFF } from '../../lib/dates';
 
@@ -44,6 +45,7 @@ export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { theme, setTheme } = useTheme();
   const { formatHourShort } = useLocale();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [displayName, setDisplayName] = useState(user?.displayName ?? '');
   const [appName, setAppName] = useState(user?.appName ?? '');
   const [timezone, setTimezone] = useState(user?.timezone ?? 'UTC');
@@ -162,6 +164,15 @@ export function SettingsPage() {
       ?.querySelector<HTMLElement>(`#settings-tab-${activeTab}`)
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeTab]);
+
+  async function handleCheckForUpdate() {
+    setCheckingUpdate(true);
+    const result = await checkForUpdate();
+    setCheckingUpdate(false);
+    // 'available' shows its own toast with the Update button
+    if (result === 'current') toast.success("You're on the latest version");
+    else if (result === 'failed') toast.error('Could not check for updates');
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
@@ -614,9 +625,23 @@ export function SettingsPage() {
 
       {/* About */}
       <div className="border-t border-gray-200 dark:border-gray-700 pt-6 flex items-center justify-between">
-        <p className="text-xs text-gray-400 dark:text-gray-600">
-          Postpone {import.meta.env.VITE_APP_VERSION ? `build ${import.meta.env.VITE_APP_VERSION}` : 'local dev'}
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-xs text-gray-400 dark:text-gray-600">
+            Postpone {import.meta.env.VITE_APP_VERSION ? `build ${import.meta.env.VITE_APP_VERSION}` : 'local dev'}
+          </p>
+          {/* The dev server has no version.json or service worker to check against */}
+          {!import.meta.env.DEV && (
+            <button
+              type="button"
+              onClick={handleCheckForUpdate}
+              disabled={checkingUpdate}
+              className="flex items-center gap-1 px-2 py-1 text-xs border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 transition-colors"
+            >
+              <RefreshCw size={12} className={checkingUpdate ? 'animate-spin' : ''} />
+              {checkingUpdate ? 'Checking…' : 'Check for updates'}
+            </button>
+          )}
+        </div>
         <a
           href="https://github.com/atlisd/Postpone"
           target="_blank"
