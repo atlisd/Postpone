@@ -11,6 +11,7 @@ import { useLocale } from '../../contexts/LocaleContext';
 import { useSignalR } from '../../hooks/useSignalR';
 import { TaskListSkeleton } from '../shared/TaskListSkeleton';
 import { toast } from 'sonner';
+import { hasOverdueToggle, setShowOverdue, useShowOverdue } from '../../lib/showOverdue';
 import { PRIORITIES, getPriority } from '../../lib/priorities';
 import { ChevronDown, Check, Flag } from 'lucide-react';
 
@@ -30,6 +31,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
   selectedTaskRef.current = selectedTask;
   const [loading, setLoading] = useState(true);
   const fetchVersionRef = useRef(0);
+  const showOverdue = useShowOverdue(type);
   const [showPriorityFilter, setShowPriorityFilter] = useState(false);
   const [selectedPriorities, setSelectedPriorities] = useState<Set<number>>(() => {
     if (type !== 'priority') return new Set();
@@ -78,8 +80,12 @@ export function SmartListView({ type, title }: SmartListViewProps) {
 
   useEffect(() => {
     setSelectedTask(null);
-    fetchData();
   }, [type]);
+
+  // getSmartList reads the saved overdue preference itself, so a toggle just needs a refetch.
+  useEffect(() => {
+    fetchData();
+  }, [fetchData, showOverdue]);
 
   const handleAdd = async (title: string, dueDate?: string, dueDateTime?: string, tagIds?: string[]) => {
     if (!inboxProjectId) return;
@@ -170,10 +176,13 @@ export function SmartListView({ type, title }: SmartListViewProps) {
   // Group tasks for next7days by date, for all by project, for priority by priority level
   const groupTasks = (): Map<string, TaskResponse[]> => {
     const groups = new Map<string, TaskResponse[]>();
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const isOverdue = (task: TaskResponse) => !!task.dueDate && parseISO(task.dueDate) < todayStart;
 
     if (type === 'next7days') {
       for (const task of displayedTasks) {
-        const key = task.dueDate ? groupByDate(task.dueDate, locale) : 'No date';
+        const key = isOverdue(task) ? 'Overdue' : task.dueDate ? groupByDate(task.dueDate, locale) : 'No date';
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key)!.push(task);
       }
@@ -191,20 +200,12 @@ export function SmartListView({ type, title }: SmartListViewProps) {
         const matching = displayedTasks.filter(t => t.priority === pv);
         if (matching.length > 0) groups.set(label, matching);
       }
-    } else if (type === 'today') {
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      const overdue: TaskResponse[] = [];
-      const todayTasks: TaskResponse[] = [];
-      for (const task of displayedTasks) {
-        if (task.dueDate && parseISO(task.dueDate) < todayStart) {
-          overdue.push(task);
-        } else {
-          todayTasks.push(task);
-        }
-      }
+    } else if (type === 'today' || type === 'tomorrow') {
+      const overdue = displayedTasks.filter(isOverdue);
+      const upcoming = displayedTasks.filter(t => !isOverdue(t));
       if (overdue.length) groups.set('Overdue', overdue);
-      if (todayTasks.length) groups.set('Today', todayTasks);
+      // Tomorrow only needs its own header to separate it from an Overdue group
+      if (upcoming.length) groups.set(type === 'today' ? 'Today' : overdue.length ? 'Tomorrow' : '', upcoming);
     } else {
       groups.set('', displayedTasks);
     }
@@ -224,59 +225,69 @@ export function SmartListView({ type, title }: SmartListViewProps) {
               <h2 className="text-xl font-bold text-gray-900 dark:text-white">{title}</h2>
               <p className="text-sm text-gray-500 mt-0.5">{displayedTasks.length} task{displayedTasks.length !== 1 ? 's' : ''}</p>
             </div>
-            {type === 'priority' && (
-              <div className="relative shrink-0 mt-1">
+            <div className="flex items-center gap-4 shrink-0 mt-1">
+              {hasOverdueToggle(type) && (
                 <button
-                  onClick={() => setShowPriorityFilter(v => !v)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border transition-colors font-medium ${
-                    selectedPriorities.size > 0
-                      ? 'border-blue-400 dark:border-blue-500 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30'
-                      : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
-                  }`}
+                  onClick={() => setShowOverdue(type, !showOverdue)}
+                  className="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
                 >
-                  <Flag size={14} />
-                  {selectedPriorities.size === 0
-                    ? 'All priorities'
-                    : selectedPriorities.size === 1
-                      ? (PRIORITIES.find(p => selectedPriorities.has(p.value))?.label ?? '1 priority')
-                      : `${selectedPriorities.size} priorities`}
-                  <ChevronDown size={14} className="text-gray-400" />
+                  {showOverdue ? 'Hide overdue' : 'Show overdue'}
                 </button>
-                {showPriorityFilter && (
-                  <>
-                    <div className="fixed inset-0 z-10" onClick={() => setShowPriorityFilter(false)} />
-                    <div className="absolute right-0 top-full mt-1 z-20 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 min-w-[160px]">
-                      <button
-                        onClick={clearPriorityFilter}
-                        className={`w-full text-left px-4 py-2 text-sm flex items-center justify-between gap-4 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
-                          selectedPriorities.size === 0
-                            ? 'text-blue-600 dark:text-blue-400 font-medium'
-                            : 'text-gray-700 dark:text-gray-300'
-                        }`}
-                      >
-                        All priorities
-                        {selectedPriorities.size === 0 && <Check size={14} />}
-                      </button>
-                      <div className="border-t border-gray-100 dark:border-gray-700 my-1" />
-                      {[...PRIORITIES].filter(p => p.value > 0).reverse().map(p => {
-                        const isSelected = selectedPriorities.has(p.value);
-                        return (
-                          <button
-                            key={p.value}
-                            onClick={() => togglePriorityFilter(p.value)}
-                            className="w-full text-left px-4 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300"
-                          >
-                            <Flag size={14} className={p.color} />
-                            <span className="flex-1">{p.label}</span>
-                            {isSelected && <Check size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
+              )}
+              {type === 'priority' && (
+                <div className="relative">
+                  <button
+                    onClick={() => setShowPriorityFilter(v => !v)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border transition-colors font-medium ${
+                      selectedPriorities.size > 0
+                        ? 'border-blue-400 dark:border-blue-500 text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30'
+                        : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+                    }`}
+                  >
+                    <Flag size={14} />
+                    {selectedPriorities.size === 0
+                      ? 'All priorities'
+                      : selectedPriorities.size === 1
+                        ? (PRIORITIES.find(p => selectedPriorities.has(p.value))?.label ?? '1 priority')
+                        : `${selectedPriorities.size} priorities`}
+                    <ChevronDown size={14} className="text-gray-400" />
+                  </button>
+                  {showPriorityFilter && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setShowPriorityFilter(false)} />
+                      <div className="absolute right-0 top-full mt-1 z-20 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 min-w-[160px]">
+                        <button
+                          onClick={clearPriorityFilter}
+                          className={`w-full text-left px-4 py-2 text-sm flex items-center justify-between gap-4 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
+                            selectedPriorities.size === 0
+                              ? 'text-blue-600 dark:text-blue-400 font-medium'
+                              : 'text-gray-700 dark:text-gray-300'
+                          }`}
+                        >
+                          All priorities
+                          {selectedPriorities.size === 0 && <Check size={14} />}
+                        </button>
+                        <div className="border-t border-gray-100 dark:border-gray-700 my-1" />
+                        {[...PRIORITIES].filter(p => p.value > 0).reverse().map(p => {
+                          const isSelected = selectedPriorities.has(p.value);
+                          return (
+                            <button
+                              key={p.value}
+                              onClick={() => togglePriorityFilter(p.value)}
+                              className="w-full text-left px-4 py-2 text-sm flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-300"
+                            >
+                              <Flag size={14} className={p.color} />
+                              <span className="flex-1">{p.label}</span>
+                              {isSelected && <Check size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

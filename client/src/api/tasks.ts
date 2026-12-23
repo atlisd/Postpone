@@ -1,5 +1,6 @@
 import { api } from './client';
 import type { TaskResponse, ReminderResponse } from '../types/api';
+import { getShowOverdue, type OverdueToggleList } from '../lib/showOverdue';
 
 export async function listTasks(projectId: string, includeCompleted = false): Promise<TaskResponse[]> {
   return api.get(`api/projects/${projectId}/tasks`, {
@@ -146,8 +147,14 @@ export async function splitSeriesFrom(
 }
 
 // Smart lists
-export async function getSmartList(name: 'today' | 'tomorrow' | 'next7days' | 'all' | 'assigned-to-me' | 'priority'): Promise<TaskResponse[]> {
-  return api.get(`api/smart-lists/${name}`).json<TaskResponse[]>();
+/** `includeOverdue` defaults to the user's saved preference for the list; Today always includes overdue tasks. */
+export async function getSmartList(
+  name: 'today' | OverdueToggleList,
+  includeOverdue = name === 'today' || getShowOverdue(name),
+): Promise<TaskResponse[]> {
+  return api.get(`api/smart-lists/${name}`, {
+    searchParams: name === 'today' ? {} : { includeOverdue: String(includeOverdue) },
+  }).json<TaskResponse[]>();
 }
 
 // Reminders

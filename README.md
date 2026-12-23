@@ -18,7 +18,7 @@ Multiple user support where each user gets their own account (created by an admi
 ### Task Management
 - **Projects** — organize tasks into color-coded projects, each with their own task list
 - **Project Folders** — group projects into collapsible folders with Edge-style drag-and-drop: drop a project between rows to reorder (live animation + insertion indicator), or onto a row's middle to group — projects merge into a new folder, folder headers absorb the project at the top; collapsed folders auto-expand while you hover mid-drag; collapse/expand folders; rename or delete folders via context menu; remove projects from folders via their context menu
-- **Smart Lists** — Today (with overdue grouping), Tomorrow, Next 7 Days, All Tasks, Assigned to Me
+- **Smart Lists** — Today (with overdue grouping), Tomorrow, Next 7 Days, All Tasks, Priority Tasks, Assigned to Me; every list except Today has a show/hide overdue toggle, remembered per list on each device
 - **Calendar View** — month grid with drag-and-drop to reschedule tasks
 - **Subtasks/Checklists** — break tasks into smaller steps with reordering
 - **Recurring Tasks** — daily, weekly, monthly, yearly, or custom RRULE patterns with virtual instances (no database bloat). Series can end on a date or after a set number of occurrences, and bounded series show an "N left" / "Last occurrence" badge. Skip, reschedule, or edit individual occurrences without affecting the rest of the series
@@ -304,7 +304,7 @@ Internet ──▶ Cloudflare Edge ──▶ cloudflared container (outbound tun
 ### Smart Lists
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/smart-lists/{type}` | Get smart list (today, tomorrow, next7days, all, assigned-to-me) |
+| GET | `/api/smart-lists/{type}` | Get smart list (today, tomorrow, next7days, all, priority, assigned-to-me). All except today accept `?includeOverdue=true\|false` (default `false` for tomorrow/next7days, `true` for the rest) |
 
 ### Calendar
 | Method | Path | Description |

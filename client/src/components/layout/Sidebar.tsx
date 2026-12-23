@@ -8,6 +8,7 @@ import { reorderFolderProjects, reorderTopLevel, listFolders, createFolder, upda
 import { listTags, createTag, updateTag, deleteTag } from '../../api/tags';
 import { updateProfile } from '../../api/auth';
 import { getSmartList } from '../../api/tasks';
+import { getShowOverdue, subscribeShowOverdue } from '../../lib/showOverdue';
 import { ProjectFormModal } from '../projects/ProjectFormModal';
 import { TagFormModal } from '../tags/TagFormModal';
 import type { ProjectResponse, ProjectFolderResponse, TagFull } from '../../types/api';
@@ -580,8 +581,12 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
         user?.showPriorityTasksList ? getSmartList('priority') : Promise.resolve([]),
         getSmartList('assigned-to-me'),
       ]);
+      // Keep the Assigned link visible when its only tasks are hidden overdue ones,
+      // otherwise there'd be no way back to the toggle.
+      const hasAssigned = assigned.length > 0
+        || (!getShowOverdue('assigned-to-me') && (await getSmartList('assigned-to-me', true)).length > 0);
       if (fetchVersionRef.current !== barrier || assignedFetchRef.current !== mine) return;
-      setHasAssignedTasks(assigned.length > 0);
+      setHasAssignedTasks(hasAssigned);
       setSmartListCounts({
         today: today.length,
         tomorrow: tomorrow.length,
@@ -601,6 +606,7 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
   useEffect(() => { fetchFolders(); }, [fetchFolders]);
   useEffect(() => { fetchTags(); }, [fetchTags]);
   useEffect(() => { fetchAssignedCount(); }, [fetchAssignedCount]);
+  useEffect(() => subscribeShowOverdue(fetchAssignedCount), [fetchAssignedCount]);
   useEffect(() => { checkNavOverflow(); }, [projects, folders, tags, checkNavOverflow]);
 
   // Suppress the post-sidebar-drag synthesized click at the document level.
