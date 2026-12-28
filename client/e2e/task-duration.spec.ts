@@ -165,6 +165,14 @@ test.describe('Task Duration', () => {
   });
 });
 
+/**
+ * Week view day headers. They accept the same create-drag as the column bodies but never contain
+ * task chips, so a drag can't accidentally pick up an existing task.
+ */
+function weekDayHeaders(page: Page) {
+  return page.locator('[class*="min-h-\\[120px\\]"]').locator('xpath=../preceding-sibling::div[1]');
+}
+
 test.describe('Calendar Drag to Create', () => {
   let calendarProjectUrl = '';
   const CALENDAR_PROJECT = `Calendar Drag Project ${Date.now()}`;
@@ -204,13 +212,11 @@ test.describe('Calendar Drag to Create', () => {
     const viewPickerBtn = page.locator('button', { hasText: /Month|Week|Day|Agenda/i }).last();
     await viewPickerBtn.click();
     await page.waitForTimeout(200);
-    const weekOption = page.locator('button', { hasText: 'Week' }).last();
+    const weekOption = page.getByRole('button', { name: 'Week', exact: true }).last();
     await weekOption.click();
     await page.waitForTimeout(500);
 
-    // Find the week day columns — they have "flex flex-col border-r" structure
-    // Each column body has min-h-[120px] and flex-1
-    const dayColumns = page.locator('[class*="min-h-\\[120px\\]"]');
+    const dayColumns = weekDayHeaders(page);
     const count = await dayColumns.count();
 
     if (count < 5) {
@@ -254,11 +260,11 @@ test.describe('Calendar Drag to Create', () => {
     const viewPickerBtn = page.locator('button', { hasText: /Month|Week|Day|Agenda/i }).last();
     await viewPickerBtn.click();
     await page.waitForTimeout(200);
-    const weekOption = page.locator('button', { hasText: 'Week' }).last();
+    const weekOption = page.getByRole('button', { name: 'Week', exact: true }).last();
     await weekOption.click();
     await page.waitForTimeout(500);
 
-    const dayColumns = page.locator('[class*="min-h-\\[120px\\]"]');
+    const dayColumns = weekDayHeaders(page);
     const count = await dayColumns.count();
     if (count < 3) { test.skip(); return; }
 
@@ -280,8 +286,7 @@ test.describe('Calendar Drag to Create', () => {
 
     // Modal should appear
     const modal = page.locator('h3', { hasText: '→' });
-    const modalVisible = await modal.isVisible({ timeout: 3000 }).catch(() => false);
-    if (!modalVisible) { test.skip(); return; }
+    await expect(modal).toBeVisible({ timeout: 5000 });
 
     // Select the project
     const projectSelect = page.locator('select');

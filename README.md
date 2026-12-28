@@ -159,6 +159,16 @@ npm run dev
 
 The dev server starts at http://localhost:5173 with API requests proxied to http://localhost:5001.
 
+**End-to-end tests:**
+
+```bash
+./scripts/test-headless.sh                # Run all Playwright tests in the background
+./scripts/test-headed.sh                  # Run them in a visible browser window
+./scripts/test-headed.sh tasks.spec.ts    # Run a single file
+```
+
+The scripts build the app and start the database and API for you. Tests log in with `TEST_EMAIL` / `TEST_PASSWORD` from `client/e2e/.env`.
+
 ## Environment Variables
 
 | Variable | Description | Default |

@@ -55,6 +55,10 @@ async function findDayCell(page: import('@playwright/test').Page, dayNum: number
 
 /** Perform a mouse drag from source to target. */
 async function drag(page: import('@playwright/test').Page, source: import('@playwright/test').Locator, target: import('@playwright/test').Locator) {
+  // Late in the month today's row is below the fold; mouse events there never reach the chip.
+  // Source last, so it is the one guaranteed to be in view when the drag starts.
+  await target.scrollIntoViewIfNeeded();
+  await source.scrollIntoViewIfNeeded();
   const srcBB = await source.boundingBox();
   const tgtBB = await target.boundingBox();
   if (!srcBB || !tgtBB) throw new Error('Missing bounding boxes for drag');

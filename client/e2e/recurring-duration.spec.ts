@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { format, addDays, addMonths } from 'date-fns';
+import { format, addDays, addMonths, setDate } from 'date-fns';
 
 // Month grids include leading/trailing days of adjacent months, so the *next* monthly occurrence
 // can also be visible (e.g. Nov 6 → Dec 6 shows in November's grid). Count only the chips in the
@@ -9,6 +9,15 @@ function chipsInSpan(page: Page, title: string, start: Date) {
   const dateSelectors = Array.from({ length: DURATION_DAYS }, (_, i) =>
     `[data-date="${format(addDays(start, i), 'yyyy-MM-dd')}"] [title="${title}"]`);
   return page.locator(dateSelectors.join(', '));
+}
+
+/** Open the calendar and step forward the given number of months from the current one. */
+async function openCalendarMonthsAhead(page: Page, months: number) {
+  await page.goto('/app/calendar');
+  await expect(page.locator('h2')).toBeVisible({ timeout: 5000 });
+  const nextMonthBtn = page.getByRole('button', { name: 'Today' }).locator('xpath=following-sibling::button[1]');
+  for (let i = 0; i < months; i++) await nextMonthBtn.click();
+  await page.waitForTimeout(800); // let calendar data load
 }
 
 async function loginAndGetPage(browser: Browser): Promise<{ ctx: BrowserContext; pg: Page }> {
@@ -27,10 +36,12 @@ const PROJECT_NAME = `Recurring Duration Project ${TS}`;
 const TASK_WITH_DURATION = `Recurring With Duration ${TS}`;
 const TASK_WITHOUT_DURATION = `Recurring No Duration ${TS}`;
 
-const today = new Date();
-const DUE_DATE = format(today, 'yyyy-MM-dd');
+// Start on the 10th of next month: anchoring to today breaks near month end, where the span runs
+// past the visible grid and the monthly recurrence skips months without a 29th/30th/31st.
+const START = setDate(addMonths(new Date(), 1), 10);
+const DUE_DATE = format(START, 'yyyy-MM-dd');
 // 5 days duration → 6 chips (dueDate through endDate inclusive)
-const END_DATE = format(addDays(today, 5), 'yyyy-MM-dd');
+const END_DATE = format(addDays(START, 5), 'yyyy-MM-dd');
 const DURATION_DAYS = 6;
 
 let projectUrl = '';
@@ -132,42 +143,30 @@ test.describe('Recurring task with duration', () => {
   });
 
   test('recurring task with duration spans multiple days in calendar', async ({ page }) => {
-    await page.goto('/app/calendar');
-    await expect(page.locator('h2')).toBeVisible({ timeout: 5000 });
-    await page.waitForTimeout(800); // let calendar data load
+    await openCalendarMonthsAhead(page, 1);
 
     // Task should appear in DURATION_DAYS day cells (one chip per day of the span)
-    const chips = chipsInSpan(page, TASK_WITH_DURATION, today);
+    const chips = chipsInSpan(page, TASK_WITH_DURATION, START);
     await expect(chips.first()).toBeVisible({ timeout: 5000 });
     const count = await chips.count();
     expect(count).toBe(DURATION_DAYS);
   });
 
   test('recurring task duration carries to next month occurrence', async ({ page }) => {
-    await page.goto('/app/calendar');
-    await expect(page.locator('h2')).toBeVisible({ timeout: 5000 });
-    await page.waitForTimeout(800);
-
-    // Navigate to next month
-    const todayBtn = page.getByRole('button', { name: 'Today' });
-    const nextMonthBtn = todayBtn.locator('xpath=following-sibling::button[1]');
-    await nextMonthBtn.click();
-    await page.waitForTimeout(800);
+    await openCalendarMonthsAhead(page, 2);
 
     // The next occurrence should also span DURATION_DAYS days
-    const chips = chipsInSpan(page, TASK_WITH_DURATION, addMonths(today, 1));
+    const chips = chipsInSpan(page, TASK_WITH_DURATION, addMonths(START, 1));
     await expect(chips.first()).toBeVisible({ timeout: 5000 });
     const count = await chips.count();
     expect(count).toBe(DURATION_DAYS);
   });
 
   test('recurring task without duration shows as single day in calendar', async ({ page }) => {
-    await page.goto('/app/calendar');
-    await expect(page.locator('h2')).toBeVisible({ timeout: 5000 });
-    await page.waitForTimeout(800);
+    await openCalendarMonthsAhead(page, 1);
 
     // Task without duration should appear exactly once (single chip) across what would be the span
-    const chips = chipsInSpan(page, TASK_WITHOUT_DURATION, today);
+    const chips = chipsInSpan(page, TASK_WITHOUT_DURATION, START);
     await expect(chips.first()).toBeVisible({ timeout: 5000 });
     const count = await chips.count();
     expect(count).toBe(1);
