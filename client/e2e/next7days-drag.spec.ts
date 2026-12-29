@@ -259,6 +259,36 @@ test.describe('Next 7 Days drag between dates', () => {
     expect(await listedDates(request, title)).toEqual([dateStr(3)]);
   });
 
+  test('"Show empty dates" lists every date, and a task can be dropped on an empty one', async ({ page, request }) => {
+    const title = `To empty ${TS}`;
+    const id = await createTask(request, title, { dueDate: dateStr(0) });
+    await openList(page);
+    const allDates = [0, 1, 2, 3, 4, 5, 6, 7].map(dateStr);
+    const shownDates = () => page.locator('[data-date-group]').evaluateAll(els => els.map(el => (el as HTMLElement).dataset.dateGroup));
+    const before = await shownDates();
+    const empty = allDates.findLast(d => !before.includes(d))!;
+    expect(empty).toBeTruthy();
+
+    await page.getByRole('button', { name: 'Show empty dates' }).click();
+    expect(await shownDates()).toEqual(allDates);
+    const target = page.locator(`[data-date-group="${empty}"]`);
+    await expect(target).toContainText('No tasks');
+
+    await dragOver(page, rowIn(page, title), target.locator('h3'));
+    await expect(target).toHaveAttribute('data-drop-target', 'true');
+    await drop(page);
+    await expect(rowIn(target, title)).toBeVisible();
+    await expect(target).not.toContainText('No tasks');
+    expect((await getTask(request, id)).dueDate).toBe(empty);
+
+    // Remembered on this device, until hidden again
+    await page.reload();
+    await expect(rowIn(target, title)).toBeVisible();
+    expect(await shownDates()).toEqual(allDates);
+    await page.getByRole('button', { name: 'Hide empty dates' }).click();
+    expect(await shownDates()).toEqual([...before, empty].sort());
+  });
+
   test('dropping on a sidebar project still moves the task there and keeps its date', async ({ page, request }) => {
     const title = `To project ${TS}`;
     const id = await createTask(request, title, { dueDate: dateStr(0) });

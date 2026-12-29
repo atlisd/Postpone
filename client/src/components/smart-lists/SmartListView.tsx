@@ -42,6 +42,8 @@ const byDueDate = (a: TaskResponse, b: TaskResponse) => {
 /** Identifies a row: occurrences of a recurring task share the task's id. Matches TaskItem's drag id. */
 const rowId = (task: TaskResponse) => `${task.id}_${task.occurrenceDate ?? 'single'}`;
 
+const SHOW_EMPTY_DATES_KEY = 'smartlist-show-empty-dates';
+
 const COLLAPSED_GROUPS_KEY = 'smartlist-collapsed-groups';
 
 /** Collapsed group names, keyed by list and grouping. */
@@ -72,6 +74,8 @@ export function SmartListView({ type, title }: SmartListViewProps) {
   const fetchVersionRef = useRef(0);
   const showOverdue = useShowOverdue(type);
   const [pendingReschedule, setPendingReschedule] = useState<{ task: TaskResponse; newDate: string } | null>(null);
+  const [emptyDatesPref, setEmptyDatesPref] = useState(() => localStorage.getItem(SHOW_EMPTY_DATES_KEY) === '1');
+  const showEmptyDates = type === 'next7days' && emptyDatesPref;
   const [showGroupByMenu, setShowGroupByMenu] = useState(false);
   // Only All Tasks offers a choice of grouping; the other lists have a fixed one.
   const [groupBy, setGroupBy] = useState<AllTasksGroupBy>(user?.allTasksGroupBy ?? 'project');
@@ -228,6 +232,11 @@ export function SmartListView({ type, title }: SmartListViewProps) {
     }
   };
 
+  const toggleEmptyDates = () => {
+    localStorage.setItem(SHOW_EMPTY_DATES_KEY, emptyDatesPref ? '0' : '1');
+    setEmptyDatesPref(!emptyDatesPref);
+  };
+
   const collapseScope = type === 'all' ? `all:${groupBy}` : type;
   const isCollapsed = (groupName: string) => !!collapsedGroups[collapseScope]?.includes(groupName);
 
@@ -259,6 +268,15 @@ export function SmartListView({ type, title }: SmartListViewProps) {
     ? tasks.filter(t => selectedPriorities.has(t.priority))
     : tasks;
 
+  // Every date Next 7 Days covers (today through a week from today), by group name
+  const allDates = new Map<string, string>();
+  if (showEmptyDates) {
+    for (let i = 0; i <= 7; i++) {
+      const date = format(addDays(new Date(), i), 'yyyy-MM-dd');
+      allDates.set(groupByDate(date, locale), date);
+    }
+  }
+
   // Group tasks for next7days by date, for all by the chosen grouping, for priority by priority level
   const groupTasks = (): Map<string, TaskResponse[]> => {
     const groups = new Map<string, TaskResponse[]>();
@@ -273,6 +291,10 @@ export function SmartListView({ type, title }: SmartListViewProps) {
         const key = isOverdue(task) ? 'Overdue' : task.dueDate ? groupByDate(task.dueDate, locale) : 'No date';
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key)!.push(task);
+      }
+      if (showEmptyDates) {
+        const names = new Set([...(groups.has('Overdue') ? ['Overdue'] : []), ...allDates.keys(), ...groups.keys()]);
+        return new Map([...names].map(name => [name, groups.get(name) ?? []]));
       }
     } else if (type === 'all' && groupBy === 'priority') {
       const ordered = [...displayedTasks].sort(byDueDate);
@@ -330,6 +352,14 @@ export function SmartListView({ type, title }: SmartListViewProps) {
                   className="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
                 >
                   {showOverdue ? 'Hide overdue' : 'Show overdue'}
+                </button>
+              )}
+              {type === 'next7days' && (
+                <button
+                  onClick={toggleEmptyDates}
+                  className="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                >
+                  {showEmptyDates ? 'Hide empty dates' : 'Show empty dates'}
                 </button>
               )}
               {type === 'all' && (
@@ -431,7 +461,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
         <div className="flex-1 overflow-y-auto">
           {loading && displayedTasks.length === 0 ? (
             <TaskListSkeleton />
-          ) : displayedTasks.length === 0 ? (
+          ) : displayedTasks.length === 0 && !showEmptyDates ? (
             <div className="text-center py-12 text-gray-400 dark:text-gray-500">
               <p className="text-lg">No tasks</p>
               <p className="text-sm mt-1">Nothing to show here</p>
@@ -439,7 +469,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
           ) : (
             Array.from(groups.entries()).map(([groupName, groupTasks]) => {
               // Overdue spans several dates, so there is no single date to drop onto
-              const dropDate = canDropOnDate && groupName !== 'Overdue' ? groupTasks[0].dueDate : null;
+              const dropDate = canDropOnDate && groupName !== 'Overdue' ? groupTasks[0]?.dueDate ?? allDates.get(groupName) : null;
               const isDropTarget = !!draggedTask && !!dropDate && dropDate === overDate && dropDate !== draggedTask.dueDate;
               return (
               <div
@@ -448,7 +478,13 @@ export function SmartListView({ type, title }: SmartListViewProps) {
                 data-drop-target={isDropTarget || undefined}
                 className={`not-first:mt-8 ${isDropTarget ? 'bg-blue-50 dark:bg-blue-900/20 outline-2 -outline-offset-2 outline-blue-400' : ''}`}
               >
-                {groupName && (
+                {groupTasks.length === 0 && groupName ? (
+                  <h3 className="flex items-center justify-between gap-4 px-4 py-2.5 border-b border-gray-200 dark:border-gray-700 text-base font-semibold text-gray-400 dark:text-gray-500">
+                    {/* Indented past where the other headers have their collapse arrow */}
+                    <span className="min-w-0 break-words pl-6 first-letter:uppercase">{groupName}</span>
+                    <span className="text-xs font-normal shrink-0">No tasks</span>
+                  </h3>
+                ) : groupName && (
                   <h3 className={`border-b text-base font-semibold ${groupName === 'Overdue' ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400' : 'bg-blue-50 dark:bg-gray-800 border-blue-200 dark:border-gray-700 text-blue-700 dark:text-sky-300'}`}>
                     <button
                       type="button"
