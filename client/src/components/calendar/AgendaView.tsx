@@ -4,6 +4,8 @@ import type { Locale } from 'date-fns';
 import { FileText, Repeat } from 'lucide-react';
 import { RemainingOccurrencesBadge } from '../tasks/RemainingOccurrencesBadge';
 import { SubtaskCountPill } from '../tasks/SubtaskCountPill';
+import { MultiDayBadge } from '../tasks/MultiDayBadge';
+import { daysWithin, isMultiDay } from '../../lib/multiDay';
 import { getCalendarTasks } from '../../api/calendar';
 import type { TaskResponse } from '../../types/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -30,6 +32,8 @@ export function AgendaView({ selectedProjectIds, onSelectTask, onAddTask, todayT
   const [tasks, setTasks] = useState<TaskResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  /** Last loaded day; multi-day tasks are listed up to here. */
+  const [lastLoadedDay, setLastLoadedDay] = useState(() => format(addDays(new Date(), INITIAL_DAYS), 'yyyy-MM-dd'));
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const dateHeaderRefs = useRef<Map<string, HTMLElement>>(new Map());
@@ -84,6 +88,7 @@ export function AgendaView({ selectedProjectIds, onSelectTask, onAddTask, todayT
         format(newEnd, 'yyyy-MM-dd'),
       );
       mergeTasksIn(data);
+      setLastLoadedDay(format(newEnd, 'yyyy-MM-dd'));
     } catch {
       toast.error('Failed to load more tasks');
     } finally {
@@ -130,21 +135,33 @@ export function AgendaView({ selectedProjectIds, onSelectTask, onAddTask, todayT
   const byDate = new Map<string, TaskResponse[]>();
   for (const task of filteredTasks) {
     if (!task.dueDate) continue;
-    if (!byDate.has(task.dueDate)) byDate.set(task.dueDate, []);
-    byDate.get(task.dueDate)!.push(task);
+    // Multi-day tasks are listed under each of their days in the loaded window
+    const days = isMultiDay(task)
+      ? daysWithin(task, format(new Date(), 'yyyy-MM-dd'), lastLoadedDay)
+      : [task.dueDate];
+    for (const day of days) {
+      if (!byDate.has(day)) byDate.set(day, []);
+      byDate.get(day)!.push(task);
+    }
   }
   const sortedKeys = [...byDate.keys()].sort();
   for (const key of sortedKeys) {
     grouped.push({ dateKey: key, date: parseISO(key), tasks: byDate.get(key)! });
   }
 
+  // A multi-day task's time is when it starts, so it only applies to the first day
+  const timeOn = (task: TaskResponse, dateKey: string) =>
+    isMultiDay(task) && task.dueDate !== dateKey ? null : task.dueDateTime;
+
   // Sort tasks within each group by time
   for (const group of grouped) {
     group.tasks.sort((a, b) => {
-      if (!a.dueDateTime && !b.dueDateTime) return 0;
-      if (!a.dueDateTime) return 1;
-      if (!b.dueDateTime) return -1;
-      return new Date(a.dueDateTime).getTime() - new Date(b.dueDateTime).getTime();
+      const timeA = timeOn(a, group.dateKey);
+      const timeB = timeOn(b, group.dateKey);
+      if (!timeA && !timeB) return 0;
+      if (!timeA) return 1;
+      if (!timeB) return -1;
+      return new Date(timeA).getTime() - new Date(timeB).getTime();
     });
   }
 
@@ -206,8 +223,8 @@ export function AgendaView({ selectedProjectIds, onSelectTask, onAddTask, todayT
                   >
                     {/* Time */}
                     <div className="w-11 shrink-0 text-right text-xs font-mono text-gray-400 dark:text-gray-500">
-                      {task.dueDateTime
-                        ? format(new Date(task.dueDateTime), 'p', { locale })
+                      {timeOn(task, dateKey)
+                        ? format(new Date(task.dueDateTime!), 'p', { locale })
                         : <span className="opacity-30">—</span>}
                     </div>
 
@@ -233,6 +250,7 @@ export function AgendaView({ selectedProjectIds, onSelectTask, onAddTask, todayT
                       />
                     )}
                     <SubtaskCountPill task={task} />
+                    <MultiDayBadge task={task} day={dateKey} />
                     <RemainingOccurrencesBadge task={task} />
 
                     {/* Recurring indicator */}

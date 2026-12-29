@@ -230,6 +230,31 @@ public class RecurrenceServiceTests
         Assert.Equal(new DateTime(2026, 12, 20, 9, 0, 0, DateTimeKind.Utc), ex.OverriddenDueDateTime);
     }
 
+    // Multi-day occurrences used to vanish from a range that starts after their first day.
+    [Fact]
+    public async Task MultiDayOccurrence_StartedBeforeRange_IsIncludedUntilItsLastDay()
+    {
+        var start = new DateOnly(2026, 3, 1);
+        await using var db = CreateDb();
+        var taskId = Seed(db, "FREQ=MONTHLY", seriesStart: start);
+        db.Tasks.Single(t => t.Id == taskId).EndDate = start.AddDays(2);
+        await db.SaveChangesAsync();
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+
+        var lastDay = new DateOnly(2026, 4, 3);
+        var running = Assert.Single(await service.ExpandOccurrencesAsync(db.Tasks, lastDay, lastDay));
+        Assert.Equal(new DateOnly(2026, 4, 1), running.DueDate);
+        Assert.False(running.IsOverdue(lastDay));
+        Assert.True(running.IsOverdue(lastDay.AddDays(1)));
+        Assert.Empty(await service.ExpandOccurrencesAsync(db.Tasks, lastDay.AddDays(1), lastDay.AddDays(1)));
+
+        // Postponed so that only its new dates reach the range, or so that they no longer do
+        await service.RescheduleOccurrenceAsync(taskId, new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 9));
+        Assert.Empty(await service.ExpandOccurrencesAsync(db.Tasks, lastDay, lastDay));
+        var tenth = new DateOnly(2026, 4, 10);
+        Assert.Equal(new DateOnly(2026, 4, 9), Assert.Single(await service.ExpandOccurrencesAsync(db.Tasks, tenth, tenth)).DueDate);
+    }
+
     private static TaskerDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<TaskerDbContext>()

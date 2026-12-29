@@ -62,6 +62,12 @@ public record TaskResponse(
     int? RemainingOccurrences = null, // bounded series only: occurrences left including this one, capped
     bool RemainingOccurrencesCapped = false) // true when more remain than RemainingOccurrences shows
 {
+    /// <summary>A multi-day task only becomes overdue once its last day has passed.</summary>
+    public bool IsOverdue(DateOnly today) => DueDate < today && !(EndDate >= today);
+
+    /// <summary>Whether any of the task's days falls within the range.</summary>
+    public bool Overlaps(DateOnly start, DateOnly end) => DueDate <= end && (DueDate >= start || EndDate >= start);
+
     public static readonly Expression<Func<TodoTask, TaskResponse>> Projection = t => new TaskResponse(
         t.Id,
         t.ProjectId,

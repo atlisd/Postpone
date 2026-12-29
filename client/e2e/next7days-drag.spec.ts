@@ -149,10 +149,11 @@ test.describe('Next 7 Days drag between dates', () => {
     const at = new Date(`${dateStr(0)}T23:30`);
     const id = await createTask(request, title, { dueDate: dateStr(0), endDate: dateStr(2), dueDateTime: at.toISOString() });
     await openList(page);
-    await dragOver(page, rowIn(page, title), group(page, 3).locator('h3'));
+    await dragOver(page, rowIn(group(page, 0), title), group(page, 3).locator('h3'));
     await drop(page);
     await expect(rowIn(group(page, 3), title)).toBeVisible();
 
+    await expect(rowIn(group(page, 0), title)).toHaveCount(0);
     const moved = await getTask(request, id);
     expect(moved.dueDate).toBe(dateStr(3));
     expect(moved.endDate).toBe(dateStr(5));

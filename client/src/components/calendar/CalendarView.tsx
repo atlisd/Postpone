@@ -23,6 +23,7 @@ import { MonthYearPicker } from './MonthYearPicker';
 import { TaskDetailPanel } from '../tasks/TaskDetailPanel';
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, pointerWithin, type DragEndEvent } from '@dnd-kit/core';
 import { toast } from 'sonner';
+import { confirmCompletion } from '../../lib/confirmCompletion';
 
 type CalendarViewType = 'day' | 'week' | 'twoWeek' | 'workWeek' | 'month' | 'agenda';
 
@@ -223,6 +224,7 @@ export function CalendarView() {
   }, []);
 
   const handleToggleComplete = async (task: TaskResponse) => {
+    if (!await confirmCompletion(task)) return;
     try {
       if (task.occurrenceDate) {
         task.completedAt ? await uncompleteOccurrence(task.id, task.occurrenceDate)

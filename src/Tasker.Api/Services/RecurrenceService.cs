@@ -32,7 +32,13 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
         {
             try
             {
-                var occurrences = GetOccurrences(master.Rrule!, master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow), rangeStart, rangeEnd);
+                // Multi-day occurrences that began before the range can still reach into it
+                var durationDays = Math.Max(0, master is { DueDate: { } first, EndDate: { } last } ? last.DayNumber - first.DayNumber : 0);
+                var searchStart = rangeStart.AddDays(-durationDays);
+                bool InRange(TaskResponse r) =>
+                    (r.OccurrenceDate >= rangeStart && r.OccurrenceDate <= rangeEnd) || r.Overlaps(rangeStart, rangeEnd);
+
+                var occurrences = GetOccurrences(master.Rrule!, master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow), searchStart, rangeEnd);
                 var remaining = BuildRemainingCounter(master);
 
                 // Build lookup of exceptions by original date
@@ -43,9 +49,9 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
                 // Also find exceptions that reschedule INTO this range but whose original date is outside
                 var rescheduledIntoRange = master.RecurrenceExceptions
                     .Where(e => e.OverriddenDueDate.HasValue
-                        && e.OverriddenDueDate.Value >= rangeStart
+                        && e.OverriddenDueDate.Value >= searchStart
                         && e.OverriddenDueDate.Value <= rangeEnd
-                        && (e.OriginalDate < rangeStart || e.OriginalDate > rangeEnd))
+                        && (e.OriginalDate < searchStart || e.OriginalDate > rangeEnd))
                     .ToList();
 
                 foreach (var occurrenceDate in occurrences)
@@ -55,7 +61,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
                     if (exception is { IsSkipped: true }) continue;
 
                     var response = BuildOccurrenceResponse(master, occurrenceDate, exception, remaining?.Invoke(occurrenceDate));
-                    result.Add(response);
+                    if (InRange(response)) result.Add(response);
                 }
 
                 // Add occurrences rescheduled into this range
@@ -63,7 +69,7 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
                 {
                     if (ex.IsSkipped) continue;
                     var response = BuildOccurrenceResponse(master, ex.OriginalDate, ex, remaining?.Invoke(ex.OriginalDate));
-                    result.Add(response);
+                    if (InRange(response)) result.Add(response);
                 }
 
                 // The series' next open occurrence may lie beyond rangeEnd: long intervals (quarterly,

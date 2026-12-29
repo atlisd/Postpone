@@ -10,12 +10,14 @@ import { OccurrenceRescheduleModal } from '../calendar/OccurrenceRescheduleModal
 import { TaskDragGhost } from './TaskDragGhost';
 import { useDateGroupDrag } from './useDateGroupDrag';
 import { groupByDate, withLocalDate } from '../../lib/dates';
-import { format, addDays, parseISO } from 'date-fns';
+import { completedMessage, daysWithin, isMultiDay, isOverdue, rowId, startDateForMove, type TaskRow } from '../../lib/multiDay';
+import { format, addDays } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLocale } from '../../contexts/LocaleContext';
 import { useSignalR } from '../../hooks/useSignalR';
 import { TaskListSkeleton } from '../shared/TaskListSkeleton';
 import { toast } from 'sonner';
+import { confirmCompletion } from '../../lib/confirmCompletion';
 import { hasOverdueToggle, setShowOverdue, useShowOverdue } from '../../lib/showOverdue';
 import { PRIORITIES, getPriority } from '../../lib/priorities';
 import { ChevronDown, ChevronRight, Check, Flag, Layers } from 'lucide-react';
@@ -39,8 +41,10 @@ const byDueDate = (a: TaskResponse, b: TaskResponse) => {
   return b.priority - a.priority;
 };
 
-/** Identifies a row: occurrences of a recurring task share the task's id. Matches TaskItem's drag id. */
-const rowId = (task: TaskResponse) => `${task.id}_${task.occurrenceDate ?? 'single'}`;
+const dateKey = (offsetDays: number) => format(addDays(new Date(), offsetDays), 'yyyy-MM-dd');
+
+/** How far ahead All Tasks lists the days of a multi-day task; recurring tasks are expanded equally far. */
+const ALL_TASKS_DAYS = 90;
 
 const SHOW_EMPTY_DATES_KEY = 'smartlist-show-empty-dates';
 
@@ -157,6 +161,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
   };
 
   const handleToggleComplete = async (task: TaskResponse) => {
+    if (!await confirmCompletion(task)) return;
     try {
       if (task.occurrenceDate) {
         // Virtual recurring instance
@@ -164,7 +169,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
           await uncompleteOccurrence(task.id, task.occurrenceDate);
         } else {
           await completeOccurrence(task.id, task.occurrenceDate);
-          toast('Task completed', {
+          toast(completedMessage(task), {
             duration: 5000,
             action: {
               label: 'Undo',
@@ -180,7 +185,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
           await uncompleteTask(task.id);
         } else {
           await completeTask(task.id);
-          toast('Task completed', {
+          toast(completedMessage(task), {
             duration: 5000,
             action: {
               label: 'Undo',
@@ -208,15 +213,51 @@ export function SmartListView({ type, title }: SmartListViewProps) {
     }
   };
 
+  const displayedTasks = type === 'priority' && selectedPriorities.size > 0
+    ? tasks.filter(t => selectedPriorities.has(t.priority))
+    : tasks;
+
+  // Some locales (is, da, fr, ...) write weekday names in lowercase, so date headers are capitalized
+  const isDateGrouped = type === 'next7days' || (type === 'all' && groupBy === 'date');
+
+  /** The date a row is listed under. */
+  const rowDate = ({ task, day }: TaskRow) => day ?? task.dueDate;
+
+  /** The displayed tasks as rows. Lists bound to dates get a row for each day of a multi-day task. */
+  const toDatedRows = (): TaskRow[] => {
+    const [from, to] = type === 'tomorrow' ? [dateKey(1), dateKey(1)]
+      : type === 'today' ? [dateKey(0), dateKey(0)]
+      : [dateKey(0), dateKey(type === 'next7days' ? 7 : ALL_TASKS_DAYS)];
+    const expanded = displayedTasks.flatMap((task): TaskRow[] => {
+      if (!isMultiDay(task) || isOverdue(task)) return [{ task }];
+      const days = daysWithin(task, from, to);
+      // Starts beyond the range: list its first day only
+      return days.length > 0 ? days.map(day => ({ task, day })) : [{ task }];
+    });
+    if (!isDateGrouped) return expanded;
+    // Overdue first, then by date with undated last. The sort is stable, so each date keeps the API's order.
+    const sortKey = (row: TaskRow) => (isOverdue(row.task) ? '0' : '1') + (rowDate(row) ?? '~');
+    return expanded.sort((a, b) => {
+      const [x, y] = [sortKey(a), sortKey(b)];
+      return x < y ? -1 : x > y ? 1 : type === 'all' ? b.task.priority - a.task.priority : 0;
+    });
+  };
+  const rows: TaskRow[] = isDateGrouped || type === 'today' || type === 'tomorrow'
+    ? toDatedRows()
+    : displayedTasks.map(task => ({ task }));
+
   const canDropOnDate = type === 'next7days';
-  const { draggedId, overDate } = useDateGroupDrag(canDropOnDate, (dragId, newDate) => {
-    const task = tasks.find(t => rowId(t) === dragId);
-    if (!task || task.dueDate === newDate) return;
+  const { draggedId, overDate } = useDateGroupDrag(canDropOnDate, (dragId, date) => {
+    const row = rows.find(r => rowId(r) === dragId);
+    if (!row || rowDate(row) === date) return;
+    const { task } = row;
+    // Dragging one day of a multi-day task moves the whole task, so that day lands on the date
+    const newDate = startDateForMove(task, row.day, date);
     // Recurring occurrence: ask whether to move only this one or the following ones too
     if (task.occurrenceDate) setPendingReschedule({ task, newDate });
     else reschedule(() => moveTaskToDate(task, newDate));
   });
-  const draggedTask = draggedId ? tasks.find(t => rowId(t) === draggedId) : undefined;
+  const draggedRow = draggedId ? rows.find(r => rowId(r) === draggedId) : undefined;
 
   const changeGroupBy = async (value: AllTasksGroupBy) => {
     const previous = groupBy;
@@ -264,33 +305,26 @@ export function SmartListView({ type, title }: SmartListViewProps) {
     localStorage.removeItem('smartlist-priority-filter');
   };
 
-  const displayedTasks = type === 'priority' && selectedPriorities.size > 0
-    ? tasks.filter(t => selectedPriorities.has(t.priority))
-    : tasks;
-
   // Every date Next 7 Days covers (today through a week from today), by group name
   const allDates = new Map<string, string>();
   if (showEmptyDates) {
     for (let i = 0; i <= 7; i++) {
-      const date = format(addDays(new Date(), i), 'yyyy-MM-dd');
+      const date = dateKey(i);
       allDates.set(groupByDate(date, locale), date);
     }
   }
 
   // Group tasks for next7days by date, for all by the chosen grouping, for priority by priority level
-  const groupTasks = (): Map<string, TaskResponse[]> => {
-    const groups = new Map<string, TaskResponse[]>();
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const isOverdue = (task: TaskResponse) => !!task.dueDate && parseISO(task.dueDate) < todayStart;
+  const groupRows = (): Map<string, TaskRow[]> => {
+    const groups = new Map<string, TaskRow[]>();
+    const toRows = (list: TaskResponse[]): TaskRow[] => list.map(task => ({ task }));
 
-    if (type === 'next7days' || (type === 'all' && groupBy === 'date')) {
-      // The API returns All Tasks in project order
-      const ordered = type === 'all' ? [...displayedTasks].sort(byDueDate) : displayedTasks;
-      for (const task of ordered) {
-        const key = isOverdue(task) ? 'Overdue' : task.dueDate ? groupByDate(task.dueDate, locale) : 'No date';
+    if (isDateGrouped) {
+      for (const row of rows) {
+        const date = rowDate(row);
+        const key = isOverdue(row.task) ? 'Overdue' : date ? groupByDate(date, locale) : 'No date';
         if (!groups.has(key)) groups.set(key, []);
-        groups.get(key)!.push(task);
+        groups.get(key)!.push(row);
       }
       if (showEmptyDates) {
         const names = new Set([...(groups.has('Overdue') ? ['Overdue'] : []), ...allDates.keys(), ...groups.keys()]);
@@ -300,15 +334,15 @@ export function SmartListView({ type, title }: SmartListViewProps) {
       const ordered = [...displayedTasks].sort(byDueDate);
       for (const pv of [3, 2, 1, 0]) {
         const matching = ordered.filter(t => t.priority === pv);
-        if (matching.length > 0) groups.set(pv === 0 ? 'No priority' : getPriority(pv).label, matching);
+        if (matching.length > 0) groups.set(pv === 0 ? 'No priority' : getPriority(pv).label, toRows(matching));
       }
     } else if (type === 'all' && groupBy === 'none') {
-      groups.set('', [...displayedTasks].sort(byDueDate));
+      groups.set('', toRows([...displayedTasks].sort(byDueDate)));
     } else if (type === 'all') {
       for (const task of displayedTasks) {
         const key = task.projectName;
         if (!groups.has(key)) groups.set(key, []);
-        groups.get(key)!.push(task);
+        groups.get(key)!.push({ task });
       }
     } else if (type === 'priority') {
       // Insert groups in High→Medium→Low→None order so they always appear in that order
@@ -316,24 +350,22 @@ export function SmartListView({ type, title }: SmartListViewProps) {
       for (const pv of priorityOrder) {
         const label = getPriority(pv).label;
         const matching = displayedTasks.filter(t => t.priority === pv);
-        if (matching.length > 0) groups.set(label, matching);
+        if (matching.length > 0) groups.set(label, toRows(matching));
       }
     } else if (type === 'today' || type === 'tomorrow') {
-      const overdue = displayedTasks.filter(isOverdue);
-      const upcoming = displayedTasks.filter(t => !isOverdue(t));
+      const overdue = rows.filter(r => isOverdue(r.task));
+      const upcoming = rows.filter(r => !isOverdue(r.task));
       if (overdue.length) groups.set('Overdue', overdue);
       // Tomorrow only needs its own header to separate it from an Overdue group
       if (upcoming.length) groups.set(type === 'today' ? 'Today' : overdue.length ? 'Tomorrow' : '', upcoming);
     } else {
-      groups.set('', displayedTasks);
+      groups.set('', rows);
     }
 
     return groups;
   };
 
-  const groups = groupTasks();
-  // Some locales (is, da, fr, ...) write weekday names in lowercase
-  const isDateGrouped = type === 'next7days' || (type === 'all' && groupBy === 'date');
+  const groups = groupRows();
   const showProject = type !== 'all' || groupBy !== 'project'; // redundant under project headers
 
   return (
@@ -467,10 +499,10 @@ export function SmartListView({ type, title }: SmartListViewProps) {
               <p className="text-sm mt-1">Nothing to show here</p>
             </div>
           ) : (
-            Array.from(groups.entries()).map(([groupName, groupTasks]) => {
+            Array.from(groups.entries()).map(([groupName, groupedRows]) => {
               // Overdue spans several dates, so there is no single date to drop onto
-              const dropDate = canDropOnDate && groupName !== 'Overdue' ? groupTasks[0]?.dueDate ?? allDates.get(groupName) : null;
-              const isDropTarget = !!draggedTask && !!dropDate && dropDate === overDate && dropDate !== draggedTask.dueDate;
+              const dropDate = canDropOnDate && groupName !== 'Overdue' ? (groupedRows[0] && rowDate(groupedRows[0])) ?? allDates.get(groupName) : null;
+              const isDropTarget = !!draggedRow && !!dropDate && dropDate === overDate && dropDate !== rowDate(draggedRow);
               return (
               <div
                 key={groupName}
@@ -478,7 +510,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
                 data-drop-target={isDropTarget || undefined}
                 className={`not-first:mt-8 ${isDropTarget ? 'bg-blue-50 dark:bg-blue-900/20 outline-2 -outline-offset-2 outline-blue-400' : ''}`}
               >
-                {groupTasks.length === 0 && groupName ? (
+                {groupedRows.length === 0 && groupName ? (
                   <h3 className="flex items-center justify-between gap-4 px-4 py-2.5 border-b border-gray-200 dark:border-gray-700 text-base font-semibold text-gray-400 dark:text-gray-500">
                     {/* Indented past where the other headers have their collapse arrow */}
                     <span className="min-w-0 break-words pl-6 first-letter:uppercase">{groupName}</span>
@@ -497,18 +529,19 @@ export function SmartListView({ type, title }: SmartListViewProps) {
                         : <ChevronDown size={16} className="shrink-0" />}
                       <span className={`min-w-0 break-words ${isDateGrouped ? 'first-letter:uppercase' : ''}`}>{groupName}</span>
                       {isCollapsed(groupName) && (
-                        <span aria-hidden="true" className="text-sm font-normal opacity-70">{groupTasks.length}</span>
+                        <span aria-hidden="true" className="text-sm font-normal opacity-70">{groupedRows.length}</span>
                       )}
                     </button>
                   </h3>
                 )}
-                {!isCollapsed(groupName) && groupTasks.map((task) => (
+                {!isCollapsed(groupName) && groupedRows.map((row) => (
                   <TaskItem
-                    key={rowId(task)}
-                    task={task}
+                    key={rowId(row)}
+                    task={row.task}
+                    day={row.day}
                     onToggleComplete={handleToggleComplete}
                     onSelect={setSelectedTask}
-                    isSelected={selectedTask?.id === task.id && selectedTask?.occurrenceDate === task.occurrenceDate}
+                    isSelected={selectedTask?.id === row.task.id && selectedTask?.occurrenceDate === row.task.occurrenceDate}
                     showProject={showProject}
                   />
                 ))}
@@ -528,7 +561,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
         />
       )}
 
-      {canDropOnDate && <TaskDragGhost task={draggedTask} />}
+      {canDropOnDate && <TaskDragGhost task={draggedRow?.task} />}
 
       <OccurrenceRescheduleModal
         pending={pendingReschedule}

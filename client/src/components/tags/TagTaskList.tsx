@@ -4,10 +4,12 @@ import { getTagTasks, listTags } from '../../api/tags';
 import { completeTask, uncompleteTask, completeOccurrence, uncompleteOccurrence } from '../../api/tasks';
 import type { TaskResponse, TagFull } from '../../types/api';
 import { TaskItem } from '../tasks/TaskItem';
+import { completedMessage } from '../../lib/multiDay';
 import { TaskDetailPanel } from '../tasks/TaskDetailPanel';
 import { useSignalR } from '../../hooks/useSignalR';
 import { TaskListSkeleton } from '../shared/TaskListSkeleton';
 import { toast } from 'sonner';
+import { confirmCompletion } from '../../lib/confirmCompletion';
 
 export function TagTaskList() {
   const { id: tagId } = useParams<{ id: string }>();
@@ -56,13 +58,14 @@ export function TagTaskList() {
   }, [tagId]);
 
   const handleToggleComplete = async (task: TaskResponse) => {
+    if (!await confirmCompletion(task)) return;
     try {
       if (task.occurrenceDate) {
         if (task.completedAt) {
           await uncompleteOccurrence(task.id, task.occurrenceDate);
         } else {
           await completeOccurrence(task.id, task.occurrenceDate);
-          toast('Task completed', {
+          toast(completedMessage(task), {
             duration: 5000,
             action: {
               label: 'Undo',
@@ -78,7 +81,7 @@ export function TagTaskList() {
           await uncompleteTask(task.id);
         } else {
           await completeTask(task.id);
-          toast('Task completed', {
+          toast(completedMessage(task), {
             duration: 5000,
             action: {
               label: 'Undo',

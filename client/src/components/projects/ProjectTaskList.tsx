@@ -6,12 +6,14 @@ import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-ki
 import { getProject } from '../../api/projects';
 import type { TaskResponse, ProjectResponse } from '../../types/api';
 import { TaskItem } from '../tasks/TaskItem';
+import { completedMessage } from '../../lib/multiDay';
 import { TaskDetailPanel } from '../tasks/TaskDetailPanel';
 import { AddTaskInput } from '../tasks/AddTaskInput';
 import { useSignalR } from '../../hooks/useSignalR';
 import { TaskListSkeleton } from '../shared/TaskListSkeleton';
 import { HTTPError } from 'ky';
 import { toast } from 'sonner';
+import { confirmCompletion } from '../../lib/confirmCompletion';
 import { format } from 'date-fns';
 import { getPriority } from '../../lib/priorities';
 
@@ -145,13 +147,14 @@ export function ProjectTaskList() {
   };
 
   const handleToggleComplete = async (task: TaskResponse) => {
+    if (!await confirmCompletion(task)) return;
     try {
       if (task.occurrenceDate) {
         if (task.completedAt) {
           await uncompleteOccurrence(task.id, task.occurrenceDate);
         } else {
           await completeOccurrence(task.id, task.occurrenceDate);
-          toast('Task completed', {
+          toast(completedMessage(task), {
             duration: 5000,
             action: {
               label: 'Undo',
@@ -167,7 +170,7 @@ export function ProjectTaskList() {
           await uncompleteTask(task.id);
         } else {
           await completeTask(task.id);
-          toast('Task completed', {
+          toast(completedMessage(task), {
             duration: 5000,
             action: {
               label: 'Undo',

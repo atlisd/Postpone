@@ -45,7 +45,7 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
             .ToList();
 
         var all = regularTasks.Concat(filteredInstances)
-            .OrderBy(t => t.DueDate == today ? 1 : 0)
+            .OrderBy(t => t.IsOverdue(today) ? 0 : 1)
             .ThenBy(t => t.DueDate)
             .ThenBy(t => t.DueDateTime.HasValue ? 0 : 1)
             .ThenBy(t => t.DueDateTime)
@@ -65,7 +65,8 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
 
         var regularTasks = await access.GetAccessibleTasks(userId)
             .Where(t => t.Rrule == null && t.CompletedAt == null
-                && (t.DueDate == tomorrow || (includeOverdue && t.DueDate < today)))
+                && ((t.DueDate <= tomorrow && (t.DueDate == tomorrow || t.EndDate >= tomorrow))
+                    || (includeOverdue && t.DueDate < today && (t.EndDate == null || t.EndDate < today))))
             .Select(TaskResponse.Projection)
             .ToListAsync();
 
@@ -73,7 +74,7 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
         var virtualInstances = await recurrence.ExpandOccurrencesAsync(
             recurringQuery, includeOverdue ? OverdueSince(today) : tomorrow, tomorrow);
         var filteredInstances = virtualInstances
-            .Where(v => v.CompletedAt == null && (v.DueDate == tomorrow || (includeOverdue && v.DueDate < today)))
+            .Where(v => v.CompletedAt == null && (v.Overlaps(tomorrow, tomorrow) || (includeOverdue && v.IsOverdue(today))))
             .ToList();
 
         var all = regularTasks.Concat(filteredInstances)
@@ -96,7 +97,7 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
 
         var regularTasks = await access.GetAccessibleTasks(userId)
             .Where(t => t.Rrule == null && t.CompletedAt == null
-                && (includeOverdue || t.DueDate >= today) && t.DueDate <= endDate)
+                && (includeOverdue || t.DueDate >= today || t.EndDate >= today) && t.DueDate <= endDate)
             .Select(TaskResponse.Projection)
             .ToListAsync();
 
@@ -104,7 +105,7 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
         var virtualInstances = await recurrence.ExpandOccurrencesAsync(
             recurringQuery, includeOverdue ? OverdueSince(today) : today, endDate);
         var filteredInstances = virtualInstances
-            .Where(v => v.CompletedAt == null && (includeOverdue || v.DueDate >= today) && v.DueDate <= endDate)
+            .Where(v => v.CompletedAt == null && (includeOverdue || !v.IsOverdue(today)) && v.DueDate <= endDate)
             .ToList();
 
         var all = regularTasks.Concat(filteredInstances)
@@ -127,7 +128,7 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
         // Non-recurring incomplete tasks
         var regularTasks = await access.GetAccessibleTasks(userId)
             .Where(t => t.Rrule == null && t.CompletedAt == null
-                && (includeOverdue || t.DueDate == null || t.DueDate >= today))
+                && (includeOverdue || t.DueDate == null || t.DueDate >= today || t.EndDate >= today))
             .Select(TaskResponse.Projection)
             .ToListAsync();
 
@@ -137,7 +138,7 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
         var virtualInstances = await recurrence.ExpandOccurrencesAsync(
             recurringQuery, includeOverdue ? OverdueSince(today) : today, today.AddDays(90), includeNextBeyondRange: true);
         var filteredInstances = virtualInstances
-            .Where(v => v.CompletedAt == null && (includeOverdue || v.DueDate is null || v.DueDate >= today))
+            .Where(v => v.CompletedAt == null && (includeOverdue || !v.IsOverdue(today)))
             .ToList();
 
         var all = regularTasks.Concat(filteredInstances)
@@ -158,7 +159,7 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
 
         var regularTasks = await access.GetAccessibleTasks(userId)
             .Where(t => t.Rrule == null && t.CompletedAt == null && t.Priority > 0
-                && (includeOverdue || t.DueDate == null || t.DueDate >= today))
+                && (includeOverdue || t.DueDate == null || t.DueDate >= today || t.EndDate >= today))
             .Select(TaskResponse.Projection)
             .ToListAsync();
 
@@ -176,8 +177,8 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
             .SelectMany(g =>
             {
                 var ordered = g.OrderBy(v => v.DueDate).ToList();
-                var overdue = ordered.Where(v => includeOverdue && v.DueDate < today);
-                var next = ordered.FirstOrDefault(v => v.DueDate is null || v.DueDate >= today);
+                var overdue = ordered.Where(v => includeOverdue && v.IsOverdue(today));
+                var next = ordered.FirstOrDefault(v => !v.IsOverdue(today));
                 return next is null ? overdue : overdue.Append(next);
             })
             .ToList();
@@ -203,7 +204,7 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
 
         var regularTasks = await access.GetAccessibleTasks(userId)
             .Where(t => t.Rrule == null && t.CompletedAt == null && t.AssignedToId == userId
-                && (includeOverdue || t.DueDate == null || t.DueDate >= today))
+                && (includeOverdue || t.DueDate == null || t.DueDate >= today || t.EndDate >= today))
             .Select(TaskResponse.Projection)
             .ToListAsync();
 
@@ -215,7 +216,7 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
             recurringQuery, includeOverdue ? OverdueSince(today) : today, today.AddDays(90), includeNextBeyondRange: true);
         var filteredInstances = virtualInstances
             .Where(v => v.CompletedAt == null && v.AssignedToId == userId
-                && (includeOverdue || v.DueDate is null || v.DueDate >= today))
+                && (includeOverdue || !v.IsOverdue(today)))
             .ToList();
 
         var all = regularTasks.Concat(filteredInstances)

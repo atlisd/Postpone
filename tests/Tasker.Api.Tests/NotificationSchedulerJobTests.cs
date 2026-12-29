@@ -74,6 +74,34 @@ public class NotificationSchedulerJobTests
         Assert.Empty(pushover.Sent);
     }
 
+    // A multi-day task in progress is not overdue: it used to send "Overdue task" every day from day 2.
+    [Theory]
+    [InlineData(null, 2, 0)]
+    [InlineData(null, 4, 1)]
+    [InlineData("FREQ=MONTHLY", 2, 0)]
+    public async Task MultiDayTask_IsOverdueOnlyAfterItsLastDay(string? rrule, int day, int expected)
+    {
+        var projectId = Guid.NewGuid();
+        await using var db = CreateDb();
+        var start = new DateOnly(2026, 7, 1);
+        SeedRecurringTaskWithReminder(db, projectId, Guid.NewGuid(), start,
+            new DateTime(2026, 7, 1, 8, 0, 0, DateTimeKind.Utc), "FREQ=MONTHLY", 0);
+        var task = await db.Tasks.Include(t => t.Reminders).FirstAsync();
+        task.Rrule = rrule;
+        task.DueDateTime = null;
+        task.EndDate = start.AddDays(2);
+        task.Reminders.Clear();
+        var user = await db.Users.FirstAsync();
+        user.OverdueNotificationsEnabled = true;
+        await db.SaveChangesAsync();
+
+        var pushover = new FakePushoverClient();
+        await CreateJob(new DateTimeOffset(2026, 7, day, 23, 59, 0, TimeSpan.Zero))
+            .ProcessUserNotifications(db, pushover, new FakeAccess(projectId), user, CancellationToken.None);
+
+        Assert.Equal(expected, pushover.Sent.Count(s => s.Title == "Overdue task"));
+    }
+
     private static TaskerDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<TaskerDbContext>()

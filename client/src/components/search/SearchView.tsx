@@ -2,9 +2,11 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { Search, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { confirmCompletion } from '../../lib/confirmCompletion';
 import { searchTasks, completeTask, uncompleteTask, completeOccurrence, uncompleteOccurrence } from '../../api/tasks';
 import type { TaskResponse } from '../../types/api';
 import { TaskItem } from '../tasks/TaskItem';
+import { completedMessage } from '../../lib/multiDay';
 import { TaskDetailPanel } from '../tasks/TaskDetailPanel';
 import { useSignalR } from '../../hooks/useSignalR';
 import { TaskListSkeleton } from '../shared/TaskListSkeleton';
@@ -76,12 +78,13 @@ export function SearchView() {
   };
 
   const handleToggleComplete = async (task: TaskResponse) => {
+    if (!await confirmCompletion(task)) return;
     try {
       if (task.completedAt) {
         await uncomplete(task);
       } else {
         await complete(task);
-        toast('Task completed', {
+        toast(completedMessage(task), {
           duration: 5000,
           action: {
             label: 'Undo',

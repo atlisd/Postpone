@@ -55,7 +55,7 @@ public class TagsController(TaskerDbContext db, IProjectAccessService access, IS
         var nextOccurrences = allOccurrences
             .Where(o => o.CompletedAt == null)
             .GroupBy(o => o.Id)
-            .Select(g => g.Where(o => o.DueDate >= today).OrderBy(o => o.DueDate).FirstOrDefault()
+            .Select(g => g.Where(o => !o.IsOverdue(today)).OrderBy(o => o.DueDate).FirstOrDefault()
                          ?? g.OrderByDescending(o => o.DueDate).First())
             .ToList();
 

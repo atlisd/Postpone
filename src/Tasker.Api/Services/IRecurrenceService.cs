@@ -8,6 +8,7 @@ public interface IRecurrenceService
     /// <summary>
     /// Expand virtual occurrences for recurring series tasks within a date range.
     /// Merges with RecurrenceExceptions for per-occurrence modifications.
+    /// Multi-day occurrences that began earlier but reach into the range are included.
     /// When <paramref name="includeNextBeyondRange"/> is true, a series with no open occurrence in range
     /// also yields its next open occurrence after <paramref name="rangeEnd"/> (for "next occurrence" lists).
     /// </summary>

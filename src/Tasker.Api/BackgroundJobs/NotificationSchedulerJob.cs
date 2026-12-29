@@ -190,7 +190,8 @@ public class NotificationSchedulerJob(IServiceScopeFactory scopeFactory, ILogger
         User user, TodoTask task, DateTime utcNow, DateTime userNow)
     {
         var dueDate = task.DueDate!.Value;
-        var isOverdue = dueDate < DateOnly.FromDateTime(userNow);
+        // A multi-day task only becomes overdue once its last day has passed
+        var isOverdue = dueDate < DateOnly.FromDateTime(userNow) && !(task.EndDate >= DateOnly.FromDateTime(userNow));
         var isDueToday = dueDate == DateOnly.FromDateTime(userNow);
 
         if (!isDueToday && !isOverdue) return;
@@ -285,7 +286,7 @@ public class NotificationSchedulerJob(IServiceScopeFactory scopeFactory, ILogger
         User user, Models.Dtos.Tasks.TaskResponse instance, DateTime utcNow, DateTime userNow)
     {
         var dueDate = instance.DueDate!.Value;
-        var isOverdue = dueDate < DateOnly.FromDateTime(userNow);
+        var isOverdue = instance.IsOverdue(DateOnly.FromDateTime(userNow));
         var isDueToday = dueDate == DateOnly.FromDateTime(userNow);
 
         if (!isDueToday && !isOverdue) return;

@@ -6,23 +6,28 @@ import { useLocale } from '../../contexts/LocaleContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { format, isPast } from 'date-fns';
 import { RemainingOccurrencesBadge } from './RemainingOccurrencesBadge';
 import { SubtaskCountPill } from './SubtaskCountPill';
+import { MultiDayBadge } from './MultiDayBadge';
+import { isMultiDay, isOverdue, lastDay, rowDay, rowId } from '../../lib/multiDay';
 
 interface TaskItemProps {
   task: TaskResponse;
+  /** Set when the row stands for one day of a multi-day task. */
+  day?: string;
   onToggleComplete: (task: TaskResponse) => void;
   onSelect: (task: TaskResponse) => void;
   isSelected?: boolean;
   showProject?: boolean;
 }
 
-export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showProject }: TaskItemProps) {
+export function TaskItem({ task, day, onToggleComplete, onSelect, isSelected, showProject }: TaskItemProps) {
   const { locale } = useLocale();
   const { user } = useAuth();
   const isCompleted = !!task.completedAt;
   const priority = getPriority(task.priority);
-  const itemId = `${task.id}_${task.occurrenceDate ?? 'single'}`;
+  const itemId = rowId({ task, day });
   const {
     attributes,
     listeners,
@@ -36,10 +41,14 @@ export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showPro
     data: { type: 'task-item', taskId: task.id, occurrenceDate: task.occurrenceDate },
   });
 
-  const dueLabel = task.dueDate
-    ? `${formatDueDate(task.dueDate, locale)}${formatDueTime(task.dueDateTime, locale) ? ` ${formatDueTime(task.dueDateTime, locale)}` : ''}`
-    : null;
-  const timeUntil = formatTimeUntilDue(task.dueDate, task.dueDateTime, user?.countdownPrecision);
+  // A multi-day task shows the day its row stands for, or its last day once overdue
+  const multiDay = isMultiDay(task);
+  const shownDate = rowDay(task, day) ?? (multiDay && !isCompleted && isOverdue(task) ? lastDay(task) : task.dueDate);
+  const dueTime = shownDate === task.dueDate ? formatDueTime(task.dueDateTime, locale) : '';
+  const dueLabel = shownDate ? `${formatDueDate(shownDate, locale)}${dueTime ? ` ${dueTime}` : ''}` : null;
+  // The time is when a multi-day task starts, so passing it doesn't make the task overdue
+  const countsDownToTime = !!dueTime && !(multiDay && shownDate === format(new Date(), 'yyyy-MM-dd') && isPast(new Date(task.dueDateTime!)));
+  const timeUntil = formatTimeUntilDue(shownDate, countsDownToTime ? task.dueDateTime : null, user?.countdownPrecision);
 
   return (
     <div
@@ -112,6 +121,7 @@ export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showPro
 
         {/* Meta: project + date — right side on desktop, below on mobile */}
         <div className="flex items-center gap-2 mt-0.5 sm:mt-0 sm:ml-auto flex-shrink-0 flex-wrap sm:flex-nowrap">
+          <MultiDayBadge task={task} day={day} />
           <RemainingOccurrencesBadge task={task} />
           {task.tags.map(tag => (
             <span key={tag.id} className="text-xs px-1.5 py-0.5 rounded" style={{ backgroundColor: tag.color + '20', color: tag.color }}>
@@ -130,7 +140,7 @@ export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showPro
             </span>
           )}
           {dueLabel && (
-            <span className={`text-xs font-medium ${dueDateColor(task.dueDate!)}`}>{dueLabel}</span>
+            <span className={`text-xs font-medium ${dueDateColor(shownDate)}`}>{dueLabel}</span>
           )}
         </div>
       </div>

@@ -4,6 +4,7 @@ import { Menu } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { IconSidebar } from './IconSidebar';
 import { ConnectionStatus } from '../shared/ConnectionStatus';
+import { ConfirmMultiDayCompleteModal } from '../tasks/ConfirmMultiDayCompleteModal';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   DndContext,
@@ -97,6 +98,7 @@ export function AppShell() {
           </div>
         </main>
       </div>
+      <ConfirmMultiDayCompleteModal />
     </DndContext>
   );
 }
