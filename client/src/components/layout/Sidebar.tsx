@@ -34,6 +34,7 @@ import {
   GripVertical,
   ChevronDown,
   ChevronRight,
+  Search,
   SquareCheck,
   CalendarDays,
   User,
@@ -1131,6 +1132,7 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
             const taskRoutes = ['/app/today', '/app/tomorrow', '/app/next7days', '/app/all', '/app/assigned', '/app/projects/'];
             const isTasksActive = taskRoutes.some(r => location.pathname.startsWith(r));
             const isCalendarActive = location.pathname === '/app/calendar';
+            const isSearchActive = location.pathname === '/app/search';
             const isSettingsActive = location.pathname === '/app/settings';
             const iconBtn = (active: boolean) =>
               `flex items-center justify-center w-10 h-10 rounded-lg transition-colors ${active ? 'bg-blue-100 dark:bg-gray-700 text-blue-700 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-800'}`;
@@ -1157,6 +1159,9 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
                 </button>
                 <button onClick={() => { navigate('/app/calendar'); onClose(); }} className={iconBtn(isCalendarActive)} title="Calendar">
                   <CalendarDays size={20} />
+                </button>
+                <button onClick={() => { if (!isSearchActive) navigate('/app/search'); onClose(); }} className={iconBtn(isSearchActive)} title="Search">
+                  <Search size={20} />
                 </button>
               </>
             );

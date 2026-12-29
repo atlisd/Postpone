@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -111,6 +112,83 @@ public class TasksController(TaskerDbContext db, IProjectAccessService access, I
         var result = await GetTaskResponse(task.Id);
         await sync.TaskCreated(projectId, result);
         return Created($"/api/tasks/{task.Id}", result);
+    }
+
+    /// <summary>
+    /// Finds tasks where every word of <paramref name="q"/> appears in the title, description, a subtask or a tag.
+    /// A recurring series yields one row: its next matching open occurrence.
+    /// <paramref name="keepTaskId"/> and <paramref name="keepOccurrence"/> name the task being edited, which is
+    /// returned even when an edit means it no longer matches, so it doesn't vanish mid-edit.
+    /// </summary>
+    [HttpGet("api/tasks/search")]
+    public async Task<IActionResult> Search(
+        [FromQuery, StringLength(200)] string? q,
+        [FromQuery] bool includeCompleted = false,
+        [FromQuery] Guid? keepTaskId = null,
+        [FromQuery] DateOnly? keepOccurrence = null)
+    {
+        var words = (q ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Distinct().ToArray();
+        if (words.Length == 0) return Ok(Array.Empty<TaskResponse>());
+
+        var userId = User.GetUserId();
+        var today = await GetUserTodayAsync(userId);
+
+        var matching = access.GetAccessibleTasks(userId);
+        foreach (var word in words)
+        {
+            var pattern = $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+            matching = matching.Where(t => t.Id == keepTaskId
+                || EF.Functions.ILike(t.Title, pattern, "\\")
+                || EF.Functions.ILike(t.Description, pattern, "\\")
+                || t.Subtasks.Any(s => EF.Functions.ILike(s.Title, pattern, "\\"))
+                || t.TaskTags.Any(tt => EF.Functions.ILike(tt.Tag.Name, pattern, "\\"))
+                // Single occurrences can carry their own title and description
+                || t.RecurrenceExceptions.Any(e =>
+                    EF.Functions.ILike(e.Title!, pattern, "\\") || EF.Functions.ILike(e.Description!, pattern, "\\")));
+        }
+
+        var regularTasks = await matching
+            .Where(t => t.Rrule == null && (includeCompleted || t.CompletedAt == null))
+            .Select(TaskResponse.Projection)
+            .ToListAsync();
+
+        // The query above matches whole series; check each occurrence's own text here
+        bool Matches(TaskResponse t) => words.All(w =>
+            Contains(t.Title, w) || Contains(t.Description, w)
+            || t.Subtasks.Any(s => Contains(s.Title, w)) || t.Tags.Any(tag => Contains(tag.Name, w)));
+        // Earliest overdue first, then earliest upcoming
+        static TaskResponse? Next(IEnumerable<TaskResponse> occurrences) => occurrences.MinBy(o => o.DueDate);
+
+        var occurrences = await recurrenceService.ExpandOccurrencesAsync(
+            matching.Where(t => t.Rrule != null), today.AddYears(-1), today.AddDays(90), includeNextBeyondRange: true);
+        var recurringTasks = occurrences
+            .GroupBy(o => o.Id)
+            .Select(series =>
+            {
+                var open = series.Where(o => o.CompletedAt == null).ToList();
+                var isKept = series.Key == keepTaskId;
+                return (isKept ? open.FirstOrDefault(o => o.OccurrenceDate == keepOccurrence) : null)
+                    ?? Next(open.Where(Matches))
+                    ?? (isKept ? Next(open) : null)
+                    ?? (includeCompleted
+                        ? series.Where(o => o.CompletedAt != null && Matches(o)).MaxBy(o => o.DueDate)
+                        : null);
+            })
+            .OfType<TaskResponse>();
+
+        // Open tasks first, and title matches ahead of matches in the details
+        var tasks = regularTasks.Concat(recurringTasks)
+            .OrderBy(t => t.CompletedAt.HasValue ? 1 : 0)
+            .ThenBy(t => words.All(w => Contains(t.Title, w)) ? 0 : 1)
+            .ThenBy(t => t.DueDate.HasValue ? 0 : 1)
+            .ThenBy(t => t.DueDate)
+            .ThenByDescending(t => t.Priority)
+            .ThenBy(t => t.CreatedAt)
+            .ToList();
+
+        return Ok(tasks);
+
+        static bool Contains(string text, string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
     }
 
     [HttpGet("api/tasks/{id:guid}")]

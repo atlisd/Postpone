@@ -11,6 +11,7 @@ import { AdminUsersPage } from './components/auth/AdminUsersPage';
 import { ProjectTaskList } from './components/projects/ProjectTaskList';
 import { TagTaskList } from './components/tags/TagTaskList';
 import { SmartListView } from './components/smart-lists/SmartListView';
+import { SearchView } from './components/search/SearchView';
 import { CalendarView } from './components/calendar/CalendarView';
 import { SettingsPage } from './components/settings/SettingsPage';
 import { HouseholdListPage } from './components/households/HouseholdListPage';
@@ -46,6 +47,7 @@ export default function App() {
               <Route path="priority" element={<ErrorBoundary><SmartListView type="priority" title="Priority Tasks" /></ErrorBoundary>} />
               <Route path="projects/:id" element={<ErrorBoundary><ProjectTaskList /></ErrorBoundary>} />
               <Route path="tags/:id" element={<ErrorBoundary><TagTaskList /></ErrorBoundary>} />
+              <Route path="search" element={<ErrorBoundary><SearchView /></ErrorBoundary>} />
               <Route path="calendar" element={<ErrorBoundary><CalendarView /></ErrorBoundary>} />
               <Route path="households" element={<ErrorBoundary><HouseholdListPage /></ErrorBoundary>} />
               <Route path="household/:id" element={<ErrorBoundary><HouseholdPage /></ErrorBoundary>} />

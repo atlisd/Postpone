@@ -26,7 +26,7 @@ export function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user } = useAuth();
   const location = useLocation();
-  const showSidebar = ['/app/today', '/app/tomorrow', '/app/next7days', '/app/all', '/app/assigned', '/app/priority', '/app/projects/', '/app/tags/']
+  const showSidebar = ['/app/today', '/app/tomorrow', '/app/next7days', '/app/all', '/app/assigned', '/app/priority', '/app/projects/', '/app/tags/', '/app/search']
     .some(r => location.pathname.startsWith(r));
 
   const sensors = useSensors(
@@ -50,7 +50,7 @@ export function AppShell() {
     // Hide the dragged element immediately to prevent the snap-back animation.
     // Skip this for smart list views: the task stays in the list after the move
     // (due date unchanged), so React reuses the same DOM element and opacity:0 persists.
-    const isSmartList = ['/app/today', '/app/tomorrow', '/app/next7days', '/app/all', '/app/assigned', '/app/priority']
+    const isSmartList = ['/app/today', '/app/tomorrow', '/app/next7days', '/app/all', '/app/assigned', '/app/priority', '/app/search']
       .some(r => location.pathname.startsWith(r));
     const el = !isSmartList
       ? (document.querySelector(`[data-task-drag-id="${CSS.escape(sourceId)}"]`) as HTMLElement | null)

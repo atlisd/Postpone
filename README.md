@@ -19,6 +19,7 @@ Multiple user support where each user gets their own account (created by an admi
 - **Projects** — organize tasks into color-coded projects, each with their own task list
 - **Project Folders** — group projects into collapsible folders with Edge-style drag-and-drop: drop a project between rows to reorder (live animation + insertion indicator), or onto a row's middle to group — projects merge into a new folder, folder headers absorb the project at the top; collapsed folders auto-expand while you hover mid-drag; collapse/expand folders; rename or delete folders via context menu; remove projects from folders via their context menu
 - **Smart Lists** — Today (with overdue grouping), Tomorrow, Next 7 Days, All Tasks, Priority Tasks, Assigned to Me; every list except Today has a show/hide overdue toggle, remembered per list on each device; All Tasks can be grouped by project, date, priority or not at all (saved to your account); groups can be collapsed, remembered per list on each device
+- **Search** — find tasks across all your projects by title, description, subtask or tag, and edit them right in the results; completed tasks can be included
 - **Calendar View** — month grid with drag-and-drop to reschedule tasks; click the title to jump straight to any month or year
 - **Subtasks/Checklists** — break tasks into smaller steps with reordering
 - **Recurring Tasks** — daily, weekly, monthly, yearly, or custom RRULE patterns with virtual instances (no database bloat). Series can end on a date or after a set number of occurrences, and bounded series show an "N left" / "Last occurrence" badge. Skip, reschedule, or edit individual occurrences without affecting the rest of the series
@@ -282,6 +283,7 @@ Internet ──▶ Cloudflare Edge ──▶ cloudflared container (outbound tun
 |--------|------|-------------|
 | GET | `/api/projects/{id}/tasks` | List tasks in project |
 | POST | `/api/projects/{id}/tasks` | Create task (accepts optional `endDate: yyyy-MM-dd` and `tagIds: Guid[]` — only the caller's own tags are attached) |
+| GET | `/api/tasks/search?q=` | Search accessible tasks by title, description, subtask or tag; every word must match. Recurring series return one occurrence. Accepts `includeCompleted=true\|false` (default `false`), and `keepTaskId` / `keepOccurrence` to always return the task being edited |
 | GET | `/api/tasks/{id}` | Get task |
 | PUT | `/api/tasks/{id}` | Update task (accepts optional `endDate: yyyy-MM-dd`, `clearEndDate: bool`) |
 | DELETE | `/api/tasks/{id}` | Soft delete task |

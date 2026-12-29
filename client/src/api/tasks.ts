@@ -146,6 +146,23 @@ export async function splitSeriesFrom(
     .json<{ updatedTask: TaskResponse; newTask: TaskResponse }>();
 }
 
+// Search
+/** `keep` is the task open in the detail panel; it stays in the results even if an edit stops it matching. */
+export async function searchTasks(
+  query: string,
+  includeCompleted = false,
+  keep?: Pick<TaskResponse, 'id' | 'occurrenceDate'> | null,
+): Promise<TaskResponse[]> {
+  return api.get('api/tasks/search', {
+    searchParams: {
+      q: query,
+      includeCompleted: String(includeCompleted),
+      ...(keep && { keepTaskId: keep.id }),
+      ...(keep?.occurrenceDate && { keepOccurrence: keep.occurrenceDate }),
+    },
+  }).json<TaskResponse[]>();
+}
+
 // Smart lists
 /** `includeOverdue` defaults to the user's saved preference for the list; Today always includes overdue tasks. */
 export async function getSmartList(

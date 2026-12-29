@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router';
-import { CalendarDays, SquareCheck, User } from 'lucide-react';
+import { CalendarDays, Search, SquareCheck, User } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 const taskRoutes = ['/app/today', '/app/tomorrow', '/app/next7days', '/app/all', '/app/assigned', '/app/projects/', '/app/tags/'];
@@ -13,7 +13,12 @@ export function IconSidebar() {
 
   const isTasksActive = taskRoutes.some(r => location.pathname.startsWith(r));
   const isCalendarActive = location.pathname === '/app/calendar';
-const isSettingsActive = location.pathname === '/app/settings';
+  const isSearchActive = location.pathname === '/app/search';
+  const isSettingsActive = location.pathname === '/app/settings';
+
+  const rememberTaskRoute = () => {
+    if (isTasksActive) localStorage.setItem('last-task-route', location.pathname);
+  };
 
   const btnClass = (active: boolean) =>
     `flex items-center justify-center w-10 h-10 rounded-lg transition-colors ${
@@ -68,15 +73,26 @@ const isSettingsActive = location.pathname === '/app/settings';
       {/* Calendar */}
       <button
         onClick={() => {
-          if (isTasksActive) {
-            localStorage.setItem('last-task-route', location.pathname);
-          }
+          rememberTaskRoute();
           navigate('/app/calendar');
         }}
         className={btnClass(isCalendarActive)}
         title="Calendar"
       >
         <CalendarDays size={20} />
+      </button>
+
+      {/* Search */}
+      <button
+        onClick={() => {
+          if (isSearchActive) return; // keep the current search
+          rememberTaskRoute();
+          navigate('/app/search');
+        }}
+        className={btnClass(isSearchActive)}
+        title="Search"
+      >
+        <Search size={20} />
       </button>
 
     </aside>
