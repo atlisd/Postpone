@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { AuthResponse, UserProfile } from '../types/api';
+import type { AllTasksGroupBy, AuthResponse, UserProfile } from '../types/api';
 
 export async function getSetupStatus(): Promise<{ needsSetup: boolean }> {
   return api.get('api/auth/setup-status').json();
@@ -25,7 +25,7 @@ export async function getProfile(): Promise<UserProfile> {
   return api.get('api/auth/me').json<UserProfile>();
 }
 
-export async function updateProfile(data: { displayName?: string; timezone?: string; locale?: string; useGravatar?: boolean; showAllTasksList?: boolean; showPriorityTasksList?: boolean; pinnedProjectIds?: string[]; pinnedTagIds?: string[]; hideCompletedInCalendar?: boolean; appName?: string | null; countdownPrecision?: number }): Promise<UserProfile> {
+export async function updateProfile(data: { displayName?: string; timezone?: string; locale?: string; useGravatar?: boolean; showAllTasksList?: boolean; showPriorityTasksList?: boolean; pinnedProjectIds?: string[]; pinnedTagIds?: string[]; hideCompletedInCalendar?: boolean; appName?: string | null; countdownPrecision?: number; allTasksGroupBy?: AllTasksGroupBy }): Promise<UserProfile> {
   return api.put('api/auth/me', { json: data }).json<UserProfile>();
 }
 

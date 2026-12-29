@@ -71,3 +71,23 @@ export async function setHideCompletedInCalendar(
   if (!res.ok()) throw new Error(`preference update failed: ${res.status()}`);
   return !!me.hideCompletedInCalendar;
 }
+
+/** Set the test account's All Tasks grouping via the API and return the previous value. */
+export async function setAllTasksGroupBy(
+  request: import('@playwright/test').APIRequestContext,
+  value: string,
+): Promise<string> {
+  const loginRes = await request.post('/api/auth/login', {
+    data: { email: TEST_EMAIL, password: TEST_PASSWORD },
+  });
+  if (!loginRes.ok()) throw new Error(`preference login failed: ${loginRes.status()}`);
+  const headers = { Authorization: `Bearer ${(await loginRes.json()).accessToken}` };
+
+  const me = await (await request.get('/api/auth/me', { headers })).json();
+  const res = await request.put('/api/auth/me', {
+    headers,
+    data: { allTasksGroupBy: value, appName: me.appName ?? null },
+  });
+  if (!res.ok()) throw new Error(`preference update failed: ${res.status()}`);
+  return me.allTasksGroupBy;
+}

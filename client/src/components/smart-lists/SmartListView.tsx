@@ -1,21 +1,39 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { getSmartList, createTask, completeTask, uncompleteTask, completeOccurrence, uncompleteOccurrence } from '../../api/tasks';
 import { listProjects } from '../../api/projects';
-import type { TaskResponse } from '../../types/api';
+import { updateProfile } from '../../api/auth';
+import type { AllTasksGroupBy, TaskResponse } from '../../types/api';
 import { TaskItem } from '../tasks/TaskItem';
 import { TaskDetailPanel } from '../tasks/TaskDetailPanel';
 import { AddTaskInput } from '../tasks/AddTaskInput';
 import { groupByDate } from '../../lib/dates';
 import { format, addDays, parseISO } from 'date-fns';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLocale } from '../../contexts/LocaleContext';
 import { useSignalR } from '../../hooks/useSignalR';
 import { TaskListSkeleton } from '../shared/TaskListSkeleton';
 import { toast } from 'sonner';
 import { hasOverdueToggle, setShowOverdue, useShowOverdue } from '../../lib/showOverdue';
 import { PRIORITIES, getPriority } from '../../lib/priorities';
-import { ChevronDown, Check, Flag } from 'lucide-react';
+import { ChevronDown, Check, Flag, Layers } from 'lucide-react';
 
 type SmartListType = 'today' | 'tomorrow' | 'next7days' | 'all' | 'assigned-to-me' | 'priority';
+
+const GROUP_BY_OPTIONS: { value: AllTasksGroupBy; label: string }[] = [
+  { value: 'project', label: 'Project' },
+  { value: 'date', label: 'Date' },
+  { value: 'none', label: 'None' },
+];
+
+/** Earliest due date first, undated last, then highest priority. */
+const byDueDate = (a: TaskResponse, b: TaskResponse) => {
+  if (a.dueDate !== b.dueDate) {
+    if (!a.dueDate) return 1;
+    if (!b.dueDate) return -1;
+    return a.dueDate < b.dueDate ? -1 : 1;
+  }
+  return b.priority - a.priority;
+};
 
 interface SmartListViewProps {
   type: SmartListType;
@@ -24,6 +42,7 @@ interface SmartListViewProps {
 
 export function SmartListView({ type, title }: SmartListViewProps) {
   const { locale } = useLocale();
+  const { user, refreshUser } = useAuth();
   const [tasks, setTasks] = useState<TaskResponse[]>([]);
   const [inboxProjectId, setInboxProjectId] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<TaskResponse | null>(null);
@@ -32,6 +51,9 @@ export function SmartListView({ type, title }: SmartListViewProps) {
   const [loading, setLoading] = useState(true);
   const fetchVersionRef = useRef(0);
   const showOverdue = useShowOverdue(type);
+  const [showGroupByMenu, setShowGroupByMenu] = useState(false);
+  // Only All Tasks offers a choice of grouping; the other lists have a fixed one.
+  const [groupBy, setGroupBy] = useState<AllTasksGroupBy>(user?.allTasksGroupBy ?? 'project');
   const [showPriorityFilter, setShowPriorityFilter] = useState(false);
   const [selectedPriorities, setSelectedPriorities] = useState<Set<number>>(() => {
     if (type !== 'priority') return new Set();
@@ -155,6 +177,20 @@ export function SmartListView({ type, title }: SmartListViewProps) {
     }
   };
 
+  const changeGroupBy = async (value: AllTasksGroupBy) => {
+    const previous = groupBy;
+    setShowGroupByMenu(false);
+    setGroupBy(value);
+    try {
+      // appName is always overwritten by the API, so send the saved value along.
+      await updateProfile({ allTasksGroupBy: value, appName: user?.appName ?? null });
+      await refreshUser();
+    } catch {
+      setGroupBy(previous);
+      toast.error('Failed to save grouping');
+    }
+  };
+
   const togglePriorityFilter = (value: number) => {
     setSelectedPriorities(prev => {
       const next = new Set(prev);
@@ -173,19 +209,23 @@ export function SmartListView({ type, title }: SmartListViewProps) {
     ? tasks.filter(t => selectedPriorities.has(t.priority))
     : tasks;
 
-  // Group tasks for next7days by date, for all by project, for priority by priority level
+  // Group tasks for next7days by date, for all by the chosen grouping, for priority by priority level
   const groupTasks = (): Map<string, TaskResponse[]> => {
     const groups = new Map<string, TaskResponse[]>();
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const isOverdue = (task: TaskResponse) => !!task.dueDate && parseISO(task.dueDate) < todayStart;
 
-    if (type === 'next7days') {
-      for (const task of displayedTasks) {
+    if (type === 'next7days' || (type === 'all' && groupBy === 'date')) {
+      // The API returns All Tasks in project order
+      const ordered = type === 'all' ? [...displayedTasks].sort(byDueDate) : displayedTasks;
+      for (const task of ordered) {
         const key = isOverdue(task) ? 'Overdue' : task.dueDate ? groupByDate(task.dueDate, locale) : 'No date';
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key)!.push(task);
       }
+    } else if (type === 'all' && groupBy === 'none') {
+      groups.set('', [...displayedTasks].sort(byDueDate));
     } else if (type === 'all') {
       for (const task of displayedTasks) {
         const key = task.projectName;
@@ -214,7 +254,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
   };
 
   const groups = groupTasks();
-  const showProject = type !== 'all'; // already grouped by project in 'all' view
+  const showProject = type !== 'all' || groupBy !== 'project'; // redundant under project headers
 
   return (
     <div className="flex h-full">
@@ -233,6 +273,43 @@ export function SmartListView({ type, title }: SmartListViewProps) {
                 >
                   {showOverdue ? 'Hide overdue' : 'Show overdue'}
                 </button>
+              )}
+              {type === 'all' && (
+                <div className="relative">
+                  <button
+                    onClick={() => setShowGroupByMenu(v => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={showGroupByMenu}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border transition-colors font-medium border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                  >
+                    <Layers size={14} />
+                    Group by: {GROUP_BY_OPTIONS.find(o => o.value === groupBy)!.label}
+                    <ChevronDown size={14} className="text-gray-400" />
+                  </button>
+                  {showGroupByMenu && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setShowGroupByMenu(false)} />
+                      <div role="menu" className="absolute right-0 top-full mt-1 z-20 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 min-w-[160px]">
+                        {GROUP_BY_OPTIONS.map(o => (
+                          <button
+                            key={o.value}
+                            role="menuitemradio"
+                            aria-checked={groupBy === o.value}
+                            onClick={() => changeGroupBy(o.value)}
+                            className={`w-full text-left px-4 py-2 text-sm flex items-center justify-between gap-4 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
+                              groupBy === o.value
+                                ? 'text-blue-600 dark:text-blue-400 font-medium'
+                                : 'text-gray-700 dark:text-gray-300'
+                            }`}
+                          >
+                            {o.label}
+                            {groupBy === o.value && <Check size={14} />}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
               {type === 'priority' && (
                 <div className="relative">

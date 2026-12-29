@@ -4,6 +4,9 @@ export interface AuthResponse {
   mustChangePassword: boolean;
 }
 
+/** How the All Tasks list is grouped. */
+export type AllTasksGroupBy = 'project' | 'date' | 'none';
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -31,6 +34,7 @@ export interface UserProfile {
   hideCompletedInCalendar: boolean;
   appName: string | null;
   countdownPrecision: number;
+  allTasksGroupBy: AllTasksGroupBy;
 }
 
 export interface AdminUser {

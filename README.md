@@ -18,7 +18,7 @@ Multiple user support where each user gets their own account (created by an admi
 ### Task Management
 - **Projects** — organize tasks into color-coded projects, each with their own task list
 - **Project Folders** — group projects into collapsible folders with Edge-style drag-and-drop: drop a project between rows to reorder (live animation + insertion indicator), or onto a row's middle to group — projects merge into a new folder, folder headers absorb the project at the top; collapsed folders auto-expand while you hover mid-drag; collapse/expand folders; rename or delete folders via context menu; remove projects from folders via their context menu
-- **Smart Lists** — Today (with overdue grouping), Tomorrow, Next 7 Days, All Tasks, Priority Tasks, Assigned to Me; every list except Today has a show/hide overdue toggle, remembered per list on each device
+- **Smart Lists** — Today (with overdue grouping), Tomorrow, Next 7 Days, All Tasks, Priority Tasks, Assigned to Me; every list except Today has a show/hide overdue toggle, remembered per list on each device; All Tasks can be grouped by project, date or not at all (saved to your account)
 - **Calendar View** — month grid with drag-and-drop to reschedule tasks
 - **Subtasks/Checklists** — break tasks into smaller steps with reordering
 - **Recurring Tasks** — daily, weekly, monthly, yearly, or custom RRULE patterns with virtual instances (no database bloat). Series can end on a date or after a set number of occurrences, and bounded series show an "N left" / "Last occurrence" badge. Skip, reschedule, or edit individual occurrences without affecting the rest of the series
@@ -238,7 +238,7 @@ Internet ──▶ Cloudflare Edge ──▶ cloudflared container (outbound tun
 | POST | `/api/auth/refresh` | Rotate tokens. Web: reads the HttpOnly cookie. Native: send `{ "refreshToken": "..." }` in the body |
 | POST | `/api/auth/logout` | Revoke refresh token (cookie, or `{ "refreshToken": "..." }` body) |
 | GET | `/api/auth/me` | Get current user profile |
-| PUT | `/api/auth/me` | Update profile (name, timezone) |
+| PUT | `/api/auth/me` | Update profile and preferences (name, timezone, All Tasks grouping, …) |
 | PUT | `/api/auth/me/password` | Change password |
 | PUT | `/api/auth/me/pushover` | Set Pushover user key |
 | PUT | `/api/auth/me/notification-preferences` | Update notification hour and overdue toggle |

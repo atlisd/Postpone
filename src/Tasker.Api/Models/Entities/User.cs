@@ -25,6 +25,8 @@ public class User
     public bool ShowPriorityTasksList { get; set; } = false;
     public bool HideCompletedInCalendar { get; set; } = false;
     public int CountdownPrecision { get; set; } = 2;
+    /// <summary>How the All Tasks list is grouped: "project", "date" or "none".</summary>
+    public string AllTasksGroupBy { get; set; } = "project";
     public string? AppName { get; set; }
     public Guid[] PinnedProjectIds { get; set; } = [];
     public Guid[] PinnedTagIds { get; set; } = [];
