@@ -200,6 +200,7 @@ export function AgendaView({ selectedProjectIds, onSelectTask, onAddTask, todayT
                 {dateTasks.map(task => (
                   <div
                     key={`${task.id}_${task.occurrenceDate ?? 'single'}`}
+                    data-opens-task
                     onClick={() => onSelectTask(task)}
                     className="flex items-center gap-3 cursor-pointer group rounded-md px-1 py-0.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
                   >

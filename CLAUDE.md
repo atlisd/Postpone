@@ -41,6 +41,7 @@ Use the `mcp__playwright__*` tools to navigate, interact, and verify behavior di
 - **Access control** — every data endpoint must check `IProjectAccessService.CanAccessProjectAsync()` or `CanEditProjectAsync()` before returning/modifying data. Three tiers: owner → direct share → household member.
 - **Soft delete** — tasks use `IsDeleted` flag. Always filter `!t.IsDeleted` in queries.
 - **Recurring tasks** — dual-query pattern: non-recurring via SQL + recurring masters expanded in-memory via `RecurrenceService.ExpandOccurrencesAsync`, then merged. Virtual instances carry `occurrenceDate`. Lists that aren't bound to a date range (project, tag, All, Priority, Assigned to Me, search) must pass `includeNextBeyondRange: true`, or yearly/quarterly series vanish once their in-range occurrence is completed. A recurring master's own `CompletedAt` means "bounded series finished" (every occurrence completed or skipped); `RecurrenceService.RefreshSeriesCompletionAsync` keeps it in sync — call it after any change to a series' rule, start date or occurrence state.
+- **Task pane closes on outside click** — handled once in `TaskDetailPanel` for every view. Any element that opens a task must carry `data-opens-task`, or clicking it closes the pane instead of switching it. In the calendar, anything that opens the add dialog must do nothing while a task is open.
 - **Dark mode** — always include `dark:` Tailwind variants alongside light classes.
 - **Localization** — 9 locales (en, is, da, sv, nb, de, fr, es, pl). Use `useLocale()` for date formatting with date-fns.
 

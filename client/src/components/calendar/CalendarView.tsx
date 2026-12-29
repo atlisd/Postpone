@@ -324,11 +324,19 @@ export function CalendarView() {
     }
   };
 
+  // While a task is open, clicking the calendar only closes its pane (see TaskDetailPanel)
+  const isTaskOpen = !!selectedTask;
+
+  const handleAddToDate = (dateKey: string) => {
+    if (!isTaskOpen) setAddingToDate(dateKey);
+  };
+
   const handleCellMouseDown = useCallback((dateKey: string) => {
+    if (isTaskOpen) return;
     setRangeSelectStart(dateKey);
     setRangeSelectCurrent(dateKey);
     setIsRangeSelecting(true);
-  }, []);
+  }, [isTaskOpen]);
 
   const handleCellMouseEnter = useCallback((dateKey: string) => {
     if (isRangeSelecting) setRangeSelectCurrent(dateKey);
@@ -656,7 +664,7 @@ export function CalendarView() {
                 tasks={tasksByDate.get(format(currentDate, 'yyyy-MM-dd')) ?? []}
                 locale={locale}
                 onSelectTask={setSelectedTask}
-                onAddTask={setAddingToDate}
+                onAddTask={handleAddToDate}
               />
             )}
 
@@ -664,7 +672,7 @@ export function CalendarView() {
               <AgendaView
                 selectedProjectIds={selectedProjectIds}
                 onSelectTask={setSelectedTask}
-                onAddTask={setAddingToDate}
+                onAddTask={handleAddToDate}
                 todayTrigger={agendaTodayTrigger}
                 locale={locale}
               />

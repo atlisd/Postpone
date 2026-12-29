@@ -45,6 +45,7 @@ export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showPro
     <div
       ref={setNodeRef}
       data-task-drag-id={itemId}
+      data-opens-task
       style={{
         transform: CSS.Transform.toString(transform),
         transition,

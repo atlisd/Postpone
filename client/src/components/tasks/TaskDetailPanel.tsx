@@ -222,6 +222,7 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
   const tagInputRef = useRef<HTMLInputElement>(null);
   const naturalDateInputRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
   const isCompleted = !!task.completedAt;
 
   useEffect(() => {
@@ -277,6 +278,37 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [onClose, tagOpen]);
+
+  // Close when clicking outside the pane. Where the press started decides, so dragging a text
+  // selection out of an input doesn't count. Elements marked data-opens-task are exempt: they
+  // switch the pane to another task.
+  const pressedOutsideRef = useRef(false);
+  const modalOpenRef = useRef(false);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    modalOpenRef.current = showDeleteModal || !!pendingReschedule;
+  });
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const handleMouseDown = (e: MouseEvent) => {
+      pressedOutsideRef.current = !(e.target as Element).closest('[data-opens-task]');
+    };
+    const handleClick = () => {
+      if (!pressedOutsideRef.current) return;
+      pressedOutsideRef.current = false;
+      // Deferred so the clicked element's own handler still sees the pane as open (the calendar
+      // uses that to not open its add dialog). By click time the focused field has blurred and
+      // saved; if that raised the reschedule prompt, stay open so it can be answered.
+      timer = setTimeout(() => { if (!modalOpenRef.current) onCloseRef.current(); }, 0);
+    };
+    document.addEventListener('mousedown', handleMouseDown, true);
+    document.addEventListener('click', handleClick, true);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('mousedown', handleMouseDown, true);
+      document.removeEventListener('click', handleClick, true);
+    };
+  }, []);
 
   const handleMoveProject = async (newProjectId: string) => {
     if (newProjectId === task.projectId) return;
@@ -572,7 +604,8 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
   };
 
   return (
-    <>
+    // React events bubble through portals, so this also covers the pane's dropdowns and modals
+    <div className="contents" onMouseDownCapture={() => { pressedOutsideRef.current = false; }}>
     <div className="fixed inset-0 z-50 md:static md:z-auto md:w-96 md:border-l md:border-gray-200 md:dark:border-gray-700">
       {/* Mobile overlay */}
       <div className="absolute inset-0 bg-black/50 md:hidden" onClick={onClose} />
@@ -986,6 +1019,6 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
       onThisOnly={() => handleReschedule('this')}
       onThisAndFollowing={() => handleReschedule('following')}
     />
-    </>
+    </div>
   );
 }

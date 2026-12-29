@@ -144,6 +144,7 @@ export function WeekDayColumn({
         {hiddenCount > 0 && (
           <div
             className="-mx-1 shrink-0"
+            data-opens-task
             onMouseDown={e => e.stopPropagation()}
             onClick={e => {
               e.stopPropagation();

@@ -33,6 +33,7 @@ export function CalendarTaskChip({ task, onSelect, position = 'single' }: Calend
   return (
     <div
       ref={setNodeRef}
+      data-opens-task
       {...listeners}
       {...attributes}
       onClick={onSelect}
