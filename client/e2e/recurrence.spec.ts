@@ -124,6 +124,12 @@ test.describe('Recurrence', () => {
     await expect(chips.first()).toBeVisible({ timeout: 5000 });
     const chipCount = await chips.count();
     expect(chipCount).toBeGreaterThan(1);
+
+    // Every chip carries the recurrence icon; it gives way to the title in phone-width cells
+    await expect(chips.getByTestId('recurring-icon')).toHaveCount(chipCount);
+    await expect(chips.first().getByTestId('recurring-icon')).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect(chips.first().getByTestId('recurring-icon')).toBeHidden();
   });
 
   test('completing in project view advances to next occurrence', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { format, addDays, isToday, isPast, parseISO } from 'date-fns';
 import type { Locale } from 'date-fns';
-import { Repeat } from 'lucide-react';
+import { FileText, Repeat } from 'lucide-react';
 import { RemainingOccurrencesBadge } from '../tasks/RemainingOccurrencesBadge';
 import { SubtaskCountPill } from '../tasks/SubtaskCountPill';
 import { getCalendarTasks } from '../../api/calendar';
@@ -224,6 +224,13 @@ export function AgendaView({ selectedProjectIds, onSelectTask, onAddTask, todayT
                       <span className="truncate flex-1">{task.title}</span>
                     </div>
 
+                    {task.description && (
+                      <FileText
+                        size={12}
+                        data-testid="description-icon"
+                        className="shrink-0 text-gray-400 dark:text-gray-500"
+                      />
+                    )}
                     <SubtaskCountPill task={task} />
                     <RemainingOccurrencesBadge task={task} />
 

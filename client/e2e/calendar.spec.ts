@@ -134,6 +134,34 @@ test.describe('Calendar', () => {
     await expect(page.locator('div', { hasText: CAL_TASK }).first()).toBeVisible({ timeout: 5000 });
   });
 
+  test('task with a description shows the note icon in every calendar view', async ({ page }) => {
+    await page.goto('/app/calendar');
+
+    const switchView = async (from: RegExp, to: string) => {
+      await page.locator('button').filter({ has: page.locator('svg') }).filter({ hasText: from }).first().click();
+      await page.getByRole('button', { name: to, exact: true }).last().click();
+    };
+    await switchView(/month|week|day|agenda/i, 'Month');
+
+    const chip = page.locator('[style*="border-left"]').filter({ hasText: CAL_TASK }).first();
+    await expect(chip).toBeVisible({ timeout: 5000 });
+    await expect(chip.getByTestId('description-icon')).toHaveCount(0);
+
+    await chip.click();
+    const desc = page.locator('[data-placeholder="Add description..."]');
+    await desc.fill('Calendar note');
+    await desc.blur();
+    await expect(chip.getByTestId('description-icon')).toBeVisible({ timeout: 5000 });
+    await page.reload();
+
+    for (const view of ['Month', '2 Weeks', 'Week', 'Day', 'Agenda']) {
+      await switchView(/month|week|day|agenda/i, view);
+      // The agenda puts its indicators beside the chip, so look in the chip's parent there
+      const scope = view === 'Agenda' ? chip.locator('..') : chip;
+      await expect(scope.getByTestId('description-icon')).toBeVisible({ timeout: 5000 });
+    }
+  });
+
   test('drag task chip to a different calendar date and verify it moved', async ({ page }) => {
     await page.goto('/app/calendar');
 

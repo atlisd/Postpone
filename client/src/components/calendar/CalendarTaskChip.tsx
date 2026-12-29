@@ -1,5 +1,6 @@
 import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
+import { FileText, Repeat } from 'lucide-react';
 import type { TaskResponse } from '../../types/api';
 import { SubtaskCountPill } from '../tasks/SubtaskCountPill';
 
@@ -52,7 +53,13 @@ export function CalendarTaskChip({ task, onSelect, position = 'single' }: Calend
       {isBar ? '\u00A0' : (
         <div className="flex items-center gap-1">
           <span className={`truncate flex-1 min-w-0 ${task.completedAt ? 'line-through' : ''}`}>{task.title}</span>
-          {/* Hidden in very narrow cells (month view on phones), where it would crowd out the title */}
+          {/* Indicators are hidden in very narrow cells (month view on phones), where they would crowd out the title */}
+          {task.rrule && (
+            <Repeat size={11} data-testid="recurring-icon" className="hidden @min-[5rem]:block flex-shrink-0 opacity-70" />
+          )}
+          {task.description && (
+            <FileText size={11} data-testid="description-icon" className="hidden @min-[5rem]:block flex-shrink-0 opacity-70" />
+          )}
           <SubtaskCountPill task={task} onTint className="hidden @min-[5rem]:inline-block" />
         </div>
       )}
