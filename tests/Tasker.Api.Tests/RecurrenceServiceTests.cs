@@ -35,6 +35,74 @@ public class RecurrenceServiceTests
         Assert.DoesNotContain(strict, r => r.CompletedAt == null);
     }
 
+    // Regression: a series with no occurrence inside the range bailed out early, so it vanished
+    // from lists that hide overdue tasks (range starts today).
+    [Fact]
+    public async Task NoOccurrenceInRange_SurfacesNextBeyondRange()
+    {
+        var today = new DateOnly(2026, 3, 1);
+        await using var db = CreateDb();
+        Seed(db, "FREQ=YEARLY", seriesStart: new DateOnly(2026, 2, 15));
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+
+        var result = await service.ExpandOccurrencesAsync(db.Tasks, today, today.AddDays(90), includeNextBeyondRange: true);
+        Assert.Equal(new DateOnly(2027, 2, 15), Assert.Single(result).DueDate);
+
+        Assert.Empty(await service.ExpandOccurrencesAsync(db.Tasks, today, today.AddDays(90)));
+    }
+
+    // Regression: a first occurrence beyond the range was always returned as open, even once completed.
+    [Fact]
+    public async Task CompletedFirstOccurrenceBeyondRange_AdvancesToNext()
+    {
+        var today = new DateOnly(2026, 3, 1);
+        var start = new DateOnly(2026, 9, 1);
+        await using var db = CreateDb();
+        var taskId = Seed(db, "FREQ=YEARLY", seriesStart: start);
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+
+        var before = await service.ExpandOccurrencesAsync(db.Tasks, today, today.AddDays(90), includeNextBeyondRange: true);
+        Assert.Equal(start, Assert.Single(before).DueDate);
+
+        await service.CompleteOccurrenceAsync(taskId, start);
+
+        var after = await service.ExpandOccurrencesAsync(db.Tasks, today, today.AddDays(90), includeNextBeyondRange: true);
+        Assert.Equal(start.AddYears(1), Assert.Single(after).DueDate);
+    }
+
+    // Regression: an occurrence moved into a range that has no occurrence of its own was dropped.
+    [Fact]
+    public async Task OccurrenceRescheduledIntoOtherwiseEmptyRange_IsReturned()
+    {
+        var tomorrow = new DateOnly(2026, 3, 2);
+        var start = new DateOnly(2026, 2, 15);
+        await using var db = CreateDb();
+        var taskId = Seed(db, "FREQ=YEARLY", seriesStart: start);
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+        await service.RescheduleOccurrenceAsync(taskId, start, tomorrow);
+
+        var result = Assert.Single(await service.ExpandOccurrencesAsync(db.Tasks, tomorrow, tomorrow));
+        Assert.Equal(tomorrow, result.DueDate);
+        Assert.Equal(start, result.OccurrenceDate);
+    }
+
+    // An occurrence from before the range postponed past its end is still the next one up.
+    [Fact]
+    public async Task OccurrencePostponedPastRange_IsNextBeyondRange()
+    {
+        var today = new DateOnly(2026, 3, 1);
+        var start = new DateOnly(2026, 2, 15);
+        var postponed = new DateOnly(2026, 8, 1);
+        await using var db = CreateDb();
+        var taskId = Seed(db, "FREQ=YEARLY", seriesStart: start);
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+        await service.RescheduleOccurrenceAsync(taskId, start, postponed);
+
+        var result = Assert.Single(await service.ExpandOccurrencesAsync(
+            db.Tasks, today, today.AddDays(90), includeNextBeyondRange: true));
+        Assert.Equal(postponed, result.DueDate);
+    }
+
     [Fact]
     public async Task FinishedSeries_DoesNotSurfaceAnything()
     {

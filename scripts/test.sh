@@ -5,6 +5,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 API_DIR="$ROOT/src/Tasker.Api"
 CLIENT_DIR="$ROOT/client"
 
+# This script runs its own API. If another one (usually Docker's) already answers on :5001, the
+# readiness check below would pass too early and the tests would switch APIs mid-run.
+if curl -s -o /dev/null http://localhost:5001/health; then
+  echo "An API is already running on :5001. Stop it first, e.g. \`docker compose stop api\`." >&2
+  exit 1
+fi
+
 API_PID=""
 cleanup() {
   echo ""

@@ -131,10 +131,11 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
             .Select(TaskResponse.Projection)
             .ToListAsync();
 
-        // Expand recurring tasks for next 90 days, plus missed occurrences when showing overdue
+        // Expand recurring tasks for next 90 days (or the next occurrence, if later), plus missed
+        // occurrences when showing overdue
         var recurringQuery = access.GetAccessibleTasks(userId).Where(t => t.Rrule != null);
         var virtualInstances = await recurrence.ExpandOccurrencesAsync(
-            recurringQuery, includeOverdue ? OverdueSince(today) : today, today.AddDays(90));
+            recurringQuery, includeOverdue ? OverdueSince(today) : today, today.AddDays(90), includeNextBeyondRange: true);
         var filteredInstances = virtualInstances
             .Where(v => v.CompletedAt == null && (includeOverdue || v.DueDate is null || v.DueDate >= today))
             .ToList();
@@ -161,12 +162,12 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
             .Select(TaskResponse.Projection)
             .ToListAsync();
 
-        // Expand from 1 year ago so missed (overdue) recurring occurrences are included, matching Today.
+        // Expand from 1 year ago when showing overdue, so missed recurring occurrences are included.
         // Don't filter masters by priority: an occurrence can carry its own priority override
         // (set from the detail panel) while the series stays at None. Filter on the expanded instance.
         var recurringQuery = access.GetAccessibleTasks(userId).Where(t => t.Rrule != null);
         var virtualInstances = await recurrence.ExpandOccurrencesAsync(
-            recurringQuery, OverdueSince(today), today.AddDays(90), includeNextBeyondRange: true);
+            recurringQuery, includeOverdue ? OverdueSince(today) : today, today.AddDays(90), includeNextBeyondRange: true);
 
         // Per series: every overdue open occurrence (unless hidden), plus only the next upcoming one.
         var filteredInstances = virtualInstances
@@ -206,11 +207,12 @@ public class SmartListsController(IProjectAccessService access, IRecurrenceServi
             .Select(TaskResponse.Projection)
             .ToListAsync();
 
-        // Recurring tasks assigned to me — expand next 90 days, plus missed occurrences when showing overdue
+        // Recurring tasks assigned to me — expand next 90 days (or the next occurrence, if later),
+        // plus missed occurrences when showing overdue
         var recurringQuery = access.GetAccessibleTasks(userId)
             .Where(t => t.Rrule != null && t.AssignedToId == userId);
         var virtualInstances = await recurrence.ExpandOccurrencesAsync(
-            recurringQuery, includeOverdue ? OverdueSince(today) : today, today.AddDays(90));
+            recurringQuery, includeOverdue ? OverdueSince(today) : today, today.AddDays(90), includeNextBeyondRange: true);
         var filteredInstances = virtualInstances
             .Where(v => v.CompletedAt == null && v.AssignedToId == userId
                 && (includeOverdue || v.DueDate is null || v.DueDate >= today))

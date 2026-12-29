@@ -35,18 +35,6 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
                 var occurrences = GetOccurrences(master.Rrule!, master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow), rangeStart, rangeEnd);
                 var remaining = BuildRemainingCounter(master);
 
-                // If the series hasn't started yet (first occurrence is beyond rangeEnd),
-                // surface the master at its DueDate so it doesn't vanish from task lists.
-                if (occurrences.Count == 0)
-                {
-                    var seriesStart = master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
-                    if (seriesStart > rangeEnd)
-                    {
-                        result.Add(BuildOccurrenceResponse(master, seriesStart, null, remaining?.Invoke(seriesStart)));
-                    }
-                    continue;
-                }
-
                 // Build lookup of exceptions by original date
                 var exceptionsByDate = master.RecurrenceExceptions
                     .GroupBy(e => e.OriginalDate)
@@ -78,12 +66,19 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
                     result.Add(response);
                 }
 
-                // Long-interval series (quarterly, yearly, …): once every occurrence in range is done,
-                // the next one may lie beyond rangeEnd. Surface it so the series doesn't vanish.
+                // The series' next open occurrence may lie beyond rangeEnd: long intervals (quarterly,
+                // yearly, …) or a series that hasn't started yet. Surface it so the series doesn't vanish.
                 if (includeNextBeyondRange
                     && !result.Any(r => r.Id == master.Id && r.CompletedAt == null))
                 {
-                    var next = FindNextOpenOccurrence(master, rangeEnd, exceptionsByDate);
+                    // An occurrence from before the range that was postponed past it comes first
+                    var next = master.RecurrenceExceptions
+                        .Where(e => e.OriginalDate < rangeStart && e.OverriddenDueDate > rangeEnd
+                            && !e.IsSkipped && e.CompletedAt is null)
+                        .OrderBy(e => e.OverriddenDueDate)
+                        .Select(e => (DateOnly?)e.OriginalDate)
+                        .FirstOrDefault()
+                        ?? FindNextOpenOccurrence(master, rangeEnd, exceptionsByDate);
                     if (next is { } nextDate)
                     {
                         exceptionsByDate.TryGetValue(nextDate, out var nextException);

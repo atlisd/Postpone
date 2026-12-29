@@ -167,7 +167,7 @@ The dev server starts at http://localhost:5173 with API requests proxied to http
 ./scripts/test-headed.sh tasks.spec.ts    # Run a single file
 ```
 
-The scripts build the app and start the database and API for you. Tests log in with `TEST_EMAIL` / `TEST_PASSWORD` from `client/e2e/.env`.
+The scripts build the app and start the database and API for you. If the Docker API is running, stop it first with `docker compose stop api`, since both use port 5001. Tests log in with `TEST_EMAIL` / `TEST_PASSWORD` from `client/e2e/.env`.
 
 ## Environment Variables
 
