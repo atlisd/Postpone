@@ -19,6 +19,7 @@ import { WeekView } from './WeekView';
 import { TwoWeekView } from './TwoWeekView';
 import { DayView } from './DayView';
 import { AgendaView } from './AgendaView';
+import { MonthYearPicker } from './MonthYearPicker';
 import { TaskDetailPanel } from '../tasks/TaskDetailPanel';
 import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, pointerWithin, type DragEndEvent } from '@dnd-kit/core';
 import { toast } from 'sonner';
@@ -124,6 +125,7 @@ export function CalendarView() {
     return VIEW_ORDER.includes(saved!) ? saved! : 'month';
   });
   const [showViewPicker, setShowViewPicker] = useState(false);
+  const [showMonthPicker, setShowMonthPicker] = useState(false);
   const [showProjectFilter, setShowProjectFilter] = useState(false);
   const [selectedProjectIds, setSelectedProjectIds] = useState<Set<string>>(() => {
     try {
@@ -152,6 +154,8 @@ export function CalendarView() {
   useEffect(() => {
     localStorage.setItem('calendar-view', viewType);
   }, [viewType]);
+
+  const closeMonthPicker = useCallback(() => setShowMonthPicker(false), []);
 
   const fetchTasks = useCallback(async () => {
     const version = ++fetchVersionRef.current;
@@ -412,10 +416,33 @@ export function CalendarView() {
                 <ChevronLeft size={20} />
               </button>
             )}
-            <h2 className="flex-1 min-w-0 text-center sm:text-left text-lg sm:text-xl font-bold text-gray-900 dark:text-white truncate">
-              <span className="sm:hidden">{getViewTitleShort(viewType, currentDate, locale)}</span>
-              <span className="hidden sm:inline">{getViewTitle(viewType, currentDate, locale)}</span>
-            </h2>
+            <div className={`relative flex-1 min-w-0 ${viewType === 'agenda' ? '' : 'sm:-ml-2'}`}>
+              <h2 className="text-center sm:text-left text-lg sm:text-xl font-bold text-gray-900 dark:text-white truncate">
+                {viewType === 'agenda' ? (
+                  getViewTitle(viewType, currentDate, locale)
+                ) : (
+                  <button
+                    onClick={() => setShowMonthPicker(v => !v)}
+                    title="Go to month"
+                    aria-haspopup="dialog"
+                    aria-expanded={showMonthPicker}
+                    className="inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  >
+                    <span className="sm:hidden truncate">{getViewTitleShort(viewType, currentDate, locale)}</span>
+                    <span className="hidden sm:inline truncate">{getViewTitle(viewType, currentDate, locale)}</span>
+                    <ChevronDown size={16} className="text-gray-400 shrink-0" />
+                  </button>
+                )}
+              </h2>
+              {showMonthPicker && viewType !== 'agenda' && (
+                <MonthYearPicker
+                  date={currentDate}
+                  locale={locale}
+                  onSelect={d => { setCurrentDate(d); setShowMonthPicker(false); }}
+                  onClose={closeMonthPicker}
+                />
+              )}
+            </div>
             {viewType !== 'agenda' && (
               <button
                 onClick={() => setCurrentDate(navigateDate(viewType, currentDate, 1))}
