@@ -22,6 +22,7 @@ type SmartListType = 'today' | 'tomorrow' | 'next7days' | 'all' | 'assigned-to-m
 const GROUP_BY_OPTIONS: { value: AllTasksGroupBy; label: string }[] = [
   { value: 'project', label: 'Project' },
   { value: 'date', label: 'Date' },
+  { value: 'priority', label: 'Priority' },
   { value: 'none', label: 'None' },
 ];
 
@@ -250,6 +251,12 @@ export function SmartListView({ type, title }: SmartListViewProps) {
         const key = isOverdue(task) ? 'Overdue' : task.dueDate ? groupByDate(task.dueDate, locale) : 'No date';
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key)!.push(task);
+      }
+    } else if (type === 'all' && groupBy === 'priority') {
+      const ordered = [...displayedTasks].sort(byDueDate);
+      for (const pv of [3, 2, 1, 0]) {
+        const matching = ordered.filter(t => t.priority === pv);
+        if (matching.length > 0) groups.set(pv === 0 ? 'No priority' : getPriority(pv).label, matching);
       }
     } else if (type === 'all' && groupBy === 'none') {
       groups.set('', [...displayedTasks].sort(byDueDate));

@@ -5,7 +5,7 @@ export interface AuthResponse {
 }
 
 /** How the All Tasks list is grouped. */
-export type AllTasksGroupBy = 'project' | 'date' | 'none';
+export type AllTasksGroupBy = 'project' | 'date' | 'priority' | 'none';
 
 export interface UserProfile {
   id: string;

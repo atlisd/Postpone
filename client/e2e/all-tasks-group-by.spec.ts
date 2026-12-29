@@ -1,7 +1,7 @@
 import { test, expect, deleteProjectsByPrefix, setAllTasksGroupBy } from './fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
 
-// All Tasks can be grouped by project (default), date or not at all, saved to the user's account.
+// All Tasks can be grouped by project (default), date, priority or not at all, saved to the user's account.
 
 const PREFIX = 'Group by ';
 const TS = Date.now();
@@ -25,18 +25,18 @@ async function seed(request: APIRequestContext) {
   });
   expect(login.ok()).toBeTruthy();
   const headers = { Authorization: `Bearer ${(await login.json()).accessToken}` };
-  const seedProject = async (name: string, tasks: [string, number | null][]) => {
+  const seedProject = async (name: string, tasks: [string, number | null, number?][]) => {
     const project = await (await request.post('/api/projects', { headers, data: { name } })).json();
-    for (const [title, offset] of tasks) {
+    for (const [title, offset, priority] of tasks) {
       const res = await request.post(`/api/projects/${project.id}/tasks`, {
         headers,
-        data: { title, dueDate: offset === null ? undefined : dateStr(offset) },
+        data: { title, dueDate: offset === null ? undefined : dateStr(offset), priority },
       });
       expect(res.ok()).toBeTruthy();
     }
   };
-  await seedProject(PROJECT_A, [[LATER, 5], [UNDATED, null]]);
-  await seedProject(PROJECT_B, [[OVERDUE, -2], [TOMORROW, 1]]);
+  await seedProject(PROJECT_A, [[LATER, 5], [UNDATED, null, 3]]);
+  await seedProject(PROJECT_B, [[OVERDUE, -2], [TOMORROW, 1, 1]]);
 }
 
 const row = (page: Page, title: string) => page.locator('[data-task-drag-id]', { hasText: title });
@@ -98,6 +98,20 @@ test.describe('Group by in All Tasks', () => {
     await groupBy(page, 'Date', 'None');
     for (const name of ['Overdue', 'Tomorrow', 'No date', PROJECT_A]) await expect(header(page, name)).toHaveCount(0);
     expect(await order(page)).toEqual([OVERDUE, TOMORROW, LATER, UNDATED]);
+  });
+
+  test('groups by priority, highest first, then by due date', async ({ page, request }) => {
+    await setAllTasksGroupBy(request, 'project');
+    await page.goto('/app/all');
+    await expect(row(page, LATER)).toHaveCount(1);
+    await groupBy(page, 'Project', 'Priority');
+    for (const name of ['High', 'Low', 'No priority']) await expect(header(page, name)).toHaveCount(1);
+    await expect(row(page, UNDATED)).toContainText(PROJECT_A);
+    expect(await order(page)).toEqual([UNDATED, TOMORROW, OVERDUE, LATER]);
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Group by: Priority' })).toBeVisible();
+    await expect(header(page, 'No priority')).toHaveCount(1);
   });
 
   test('groups collapse, and stay collapsed after a reload', async ({ page, request }) => {

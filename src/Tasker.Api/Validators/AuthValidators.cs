@@ -69,8 +69,8 @@ public class UpdateProfileRequestValidator : AbstractValidator<UpdateProfileRequ
             .When(x => x.CountdownPrecision is not null);
 
         RuleFor(x => x.AllTasksGroupBy)
-            .Must(v => v is "project" or "date" or "none")
-            .WithMessage("Group by must be project, date or none")
+            .Must(v => v is "project" or "date" or "priority" or "none")
+            .WithMessage("Group by must be project, date, priority or none")
             .When(x => x.AllTasksGroupBy is not null);
     }
 }
