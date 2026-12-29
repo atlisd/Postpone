@@ -40,7 +40,7 @@ async function seed(request: APIRequestContext) {
 }
 
 const row = (page: Page, title: string) => page.locator('[data-task-drag-id]', { hasText: title });
-const header = (page: Page, name: string) => page.locator('span.uppercase.tracking-wider').getByText(name, { exact: true });
+const header = (page: Page, name: string) => page.getByRole('heading', { level: 3, name, exact: true });
 
 /** Titles of the seeded tasks, in display order. */
 async function order(page: Page) {

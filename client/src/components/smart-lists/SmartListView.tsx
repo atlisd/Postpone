@@ -254,6 +254,8 @@ export function SmartListView({ type, title }: SmartListViewProps) {
   };
 
   const groups = groupTasks();
+  // Some locales (is, da, fr, ...) write weekday names in lowercase
+  const isDateGrouped = type === 'next7days' || (type === 'all' && groupBy === 'date');
   const showProject = type !== 'all' || groupBy !== 'project'; // redundant under project headers
 
   return (
@@ -380,12 +382,12 @@ export function SmartListView({ type, title }: SmartListViewProps) {
             </div>
           ) : (
             Array.from(groups.entries()).map(([groupName, groupTasks]) => (
-              <div key={groupName}>
+              <div key={groupName} className="not-first:mt-8">
                 {groupName && (
-                  <div className={`px-4 py-2 border-b ${groupName === 'Overdue' ? 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-800' : 'bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800'}`}>
-                    <span className={`text-xs font-semibold uppercase tracking-wider ${groupName === 'Overdue' ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                  <div className={`px-4 py-2.5 border-b ${groupName === 'Overdue' ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' : 'bg-blue-50 dark:bg-gray-800 border-blue-200 dark:border-gray-700'}`}>
+                    <h3 className={`text-base font-semibold ${isDateGrouped ? 'first-letter:uppercase ' : ''}${groupName === 'Overdue' ? 'text-red-700 dark:text-red-400' : 'text-blue-700 dark:text-sky-300'}`}>
                       {groupName}
-                    </span>
+                    </h3>
                   </div>
                 )}
                 {groupTasks.map((task) => (
