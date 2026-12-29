@@ -61,10 +61,6 @@ export async function moveTask(id: string, projectId: string): Promise<TaskRespo
   return api.put(`api/tasks/${id}/move`, { json: { projectId } }).json<TaskResponse>();
 }
 
-export async function updateTaskDueDate(id: string, dueDate: string | null): Promise<TaskResponse> {
-  return api.put(`api/tasks/${id}/due-date`, { json: { dueDate } }).json<TaskResponse>();
-}
-
 /** Move a non-recurring task to another date, keeping its time of day and its duration. */
 export async function moveTaskToDate(task: TaskResponse, newDate: string): Promise<TaskResponse> {
   return updateTask(task.id, {

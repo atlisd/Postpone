@@ -10,7 +10,7 @@ import { useLocale } from '../../contexts/LocaleContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { getCalendarTasks } from '../../api/calendar';
 import { parseNaturalDate } from '../../lib/naturalDate';
-import { updateTaskDueDate, createTask, rescheduleOccurrence, splitSeriesFrom, completeTask, uncompleteTask, completeOccurrence, uncompleteOccurrence } from '../../api/tasks';
+import { moveTaskToDate, createTask, rescheduleOccurrence, splitSeriesFrom, completeTask, uncompleteTask, completeOccurrence, uncompleteOccurrence } from '../../api/tasks';
 import { listProjects } from '../../api/projects';
 import type { TaskResponse, ProjectResponse } from '../../types/api';
 import { CalendarDayCell } from './CalendarDayCell';
@@ -284,16 +284,16 @@ export function CalendarView() {
     const newDate = String(over.id);
 
     const task = tasks.find(t => `${t.id}_${t.occurrenceDate ?? 'single'}` === dragId);
+    if (!task) return;
 
-    if (task?.occurrenceDate) {
+    if (task.occurrenceDate) {
       // Recurring occurrence: ask the user whether to move only this or this-and-following
       setPendingReschedule({ task, newDate });
       return;
     }
 
     try {
-      const taskId = task?.id ?? dragId;
-      await updateTaskDueDate(taskId, newDate);
+      await moveTaskToDate(task, newDate);
       await fetchTasks();
     } catch {
       toast.error('Failed to reschedule task');
