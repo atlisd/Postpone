@@ -103,6 +103,7 @@ public static class ServiceCollectionExtensions
 
         // SignalR
         services.AddSignalR();
+        services.AddSingleton<SyncConnectionTracker>();
 
         // Services
         services.AddScoped<ITokenService, TokenService>();

@@ -17,9 +17,13 @@ const subscribers = new Set<SyncCallback>();
 let retryTimeout: ReturnType<typeof setTimeout> | null = null;
 
 const statusSubscribers = new Set<(s: ConnectionStatus) => void>();
-let currentStatus: ConnectionStatus = 'disconnected';
+let currentStatus: ConnectionStatus = 'connecting';
+let refreshInProgress: Promise<boolean> | null = null;
 
 function setStatus(next: ConnectionStatus) {
+  // A manual refresh drops the connection on purpose; only report its outcome,
+  // otherwise every tap would flash the "Connection lost" banner.
+  if (refreshInProgress && next !== 'connected') return;
   if (next === currentStatus) return;
   currentStatus = next;
   for (const cb of statusSubscribers) cb(next);
@@ -70,7 +74,7 @@ function getConnection(): HubConnection {
     });
     connection.onclose(() => {
       setStatus('disconnected');
-      if (subscribers.size > 0) {
+      if (subscribers.size > 0 && !refreshInProgress) {
         scheduleRetry();
       }
     });
@@ -86,22 +90,55 @@ function scheduleRetry(delayMs = 2000) {
   }, delayMs);
 }
 
-function startConnection() {
+/** Resolves to whether this call established the connection. */
+function startConnection(): Promise<boolean> {
   const conn = getConnection();
-  if (conn.state !== HubConnectionState.Disconnected) return;
+  if (conn.state !== HubConnectionState.Disconnected) return Promise.resolve(false);
 
   setStatus('connecting');
-  conn.start()
+  return conn.start()
     .then(() => {
       setStatus('connected');
       notifyAllSubscribers();
+      return true;
     })
     .catch(() => {
       setStatus('disconnected');
-      if (subscribers.size > 0) {
+      if (subscribers.size > 0 && !refreshInProgress) {
         scheduleRetry(3000);
       }
+      return false;
     });
+}
+
+/**
+ * User-initiated refresh: re-establishes the hub connection and refetches all data.
+ * Always reconnects, even when the connection looks healthy: the socket may be dead
+ * without us knowing yet, and the hub only joins project groups on connect.
+ * Resolves to whether the connection is up afterwards.
+ */
+export function refreshConnection(): Promise<boolean> {
+  if (refreshInProgress) return refreshInProgress;
+
+  const run = async () => {
+    if (retryTimeout) { clearTimeout(retryTimeout); retryTimeout = null; }
+    try { await getConnection().stop(); } catch { /* restart regardless */ }
+    if (subscribers.size === 0) return false;
+    return startConnection(); // refetches on success
+  };
+
+  refreshInProgress = run().then(connected => {
+    refreshInProgress = null;
+    if (!connected) {
+      setStatus('disconnected');
+      if (subscribers.size > 0) {
+        notifyAllSubscribers(); // plain HTTP may still work without the hub
+        scheduleRetry(3000);
+      }
+    }
+    return connected;
+  });
+  return refreshInProgress;
 }
 
 function stopConnection() {
@@ -123,7 +160,7 @@ export function subscribe(callback: SyncCallback): () => void {
     visibilityListenerRegistered = true;
 
     const onResume = () => {
-      if (subscribers.size === 0) return;
+      if (subscribers.size === 0 || refreshInProgress) return;
       const conn = getConnection();
       if (conn.state === HubConnectionState.Connected) {
         notifyAllSubscribers();

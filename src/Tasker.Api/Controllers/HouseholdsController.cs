@@ -6,13 +6,14 @@ using Tasker.Api.Data;
 using Tasker.Api.Extensions;
 using Tasker.Api.Models.Dtos.Households;
 using Tasker.Api.Models.Entities;
+using Tasker.Api.Services;
 
 namespace Tasker.Api.Controllers;
 
 [ApiController]
 [Route("api/households")]
 [Authorize]
-public class HouseholdsController(TaskerDbContext db) : ControllerBase
+public class HouseholdsController(TaskerDbContext db, IProjectAccessService access, ISyncService sync) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List()
@@ -146,6 +147,12 @@ public class HouseholdsController(TaskerDbContext db) : ControllerBase
 
         await db.SaveChangesAsync();
 
+        var projectIds = await db.Projects
+            .Where(p => p.HouseholdId == household.Id)
+            .Select(p => p.Id)
+            .ToListAsync();
+        await sync.ProjectAccessGranted([userId], projectIds);
+
         return Ok(await GetHouseholdResponse(household.Id));
     }
 
@@ -172,6 +179,14 @@ public class HouseholdsController(TaskerDbContext db) : ControllerBase
 
         db.HouseholdMembers.Remove(targetMembership);
         await db.SaveChangesAsync();
+
+        // Own projects and direct shares stay accessible after leaving
+        var stillAccessible = await access.GetAccessibleProjectIdsAsync(userId);
+        var lostProjectIds = await db.Projects
+            .Where(p => p.HouseholdId == id && p.OwnerId != userId && !stillAccessible.Contains(p.Id))
+            .Select(p => p.Id)
+            .ToListAsync();
+        await sync.ProjectAccessRevoked([userId], lostProjectIds);
 
         return NoContent();
     }

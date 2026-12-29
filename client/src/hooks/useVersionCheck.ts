@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { registerSW } from 'virtual:pwa-register'
 import { toast } from 'sonner'
 
@@ -22,9 +22,34 @@ async function fetchDeployedVersion(): Promise<string | null> {
 // Set once the service worker is registered; shared with the manual check below.
 let applyUpdate: (() => void) | null = null
 
+// How to install the confirmed newer build, until the user does so. Outlives the
+// toast, so the refresh button can still offer an update after it is dismissed.
+let pendingUpdate: (() => void) | null = null
+const pendingListeners = new Set<() => void>()
+
+/** Installs the pending update and reloads the page. Returns false if there is none. */
+export function applyPendingUpdate(): boolean {
+  if (!pendingUpdate) return false
+  pendingUpdate()
+  return true
+}
+
+/** True from when a newer build is found until the page reloads into it. */
+export function useUpdateAvailable(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      pendingListeners.add(listener)
+      return () => { pendingListeners.delete(listener) }
+    },
+    () => pendingUpdate !== null,
+  )
+}
+
 // The fixed id means a manual check re-shows a dismissed toast, and never stacks
 // a second one on top of a toast that is still open.
 function showUpdateToast(onUpdate: () => void) {
+  pendingUpdate = onUpdate
+  for (const listener of pendingListeners) listener()
   toast.info('A new version is available', {
     id: 'app-update',
     action: { label: 'Update', onClick: onUpdate },
@@ -47,6 +72,13 @@ function waitForInstall(worker: ServiceWorker): Promise<void> {
   })
 }
 
+function installUpdate(registration: ServiceWorkerRegistration | undefined) {
+  // Nothing waiting means there is no worker, or another tab already
+  // activated the new one; either way a plain reload loads the new build.
+  if (registration?.waiting && applyUpdate) applyUpdate()
+  else window.location.reload()
+}
+
 /** User-initiated update check. Shows the update toast if a newer build is deployed. */
 export async function checkForUpdate(): Promise<'available' | 'current' | 'failed'> {
   const deployed = await fetchDeployedVersion()
@@ -60,12 +92,7 @@ export async function checkForUpdate(): Promise<'available' | 'current' | 'faile
       await registration.update()
       if (registration.installing) await waitForInstall(registration.installing)
     }
-    showUpdateToast(() => {
-      // Nothing waiting means there is no worker, or another tab already
-      // activated the new one; either way a plain reload loads the new build.
-      if (registration?.waiting && applyUpdate) applyUpdate()
-      else window.location.reload()
-    })
+    showUpdateToast(() => installUpdate(registration))
     return 'available'
   } catch {
     return 'failed'
@@ -100,7 +127,8 @@ export function useVersionCheck() {
 
         if (shown.current) return
         shown.current = true
-        showUpdateToast(() => updateSW(true))
+        const registration = await navigator.serviceWorker.getRegistration()
+        showUpdateToast(() => installUpdate(registration))
       },
       onRegisteredSW(_swUrl, registration) {
         if (!registration) return

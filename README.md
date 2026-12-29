@@ -37,6 +37,7 @@ Multiple user support where each user gets their own account (created by an admi
 - **Shared Projects** — link a project to a household so all members can see and edit tasks
 - **Private by Default** — personal projects stay private unless explicitly shared
 - **Real-Time Sync** — changes sync instantly across devices via SignalR WebSockets
+- **Refresh Button** — bottom-left icon reconnects and refetches everything (handy in the installed web app); blue when connected, red when the connection is lost. A dot marks a new app version, which the same tap installs
 - **Project Sharing** — share individual private projects with specific users
 
 ### User Management

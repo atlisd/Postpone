@@ -14,6 +14,7 @@ import { TagFormModal } from '../tags/TagFormModal';
 import type { ProjectResponse, ProjectFolderResponse, TagFull } from '../../types/api';
 import { useDroppable, useDndContext } from '@dnd-kit/core';
 import { useSidebarDrag, sidebarDragJustHappened, type IntoTarget } from './sidebarDrag/useSidebarDrag';
+import { RefreshButton } from './RefreshButton';
 import { DragGhost } from './sidebarDrag/DragGhost';
 import type { DragSource, DropTarget, RowMeta } from './sidebarDrag/types';
 import {
@@ -1390,6 +1391,10 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
         )}
         </div>
 
+        {/* Mobile refresh (on desktop it lives in IconSidebar) */}
+        <div className="md:hidden px-3 py-2 border-t border-gray-200 dark:border-gray-700">
+          <RefreshButton />
+        </div>
       </aside>
 
       {/* Floating drag preview (portal to body) */}

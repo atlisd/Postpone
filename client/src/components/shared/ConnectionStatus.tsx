@@ -29,9 +29,10 @@ export function ConnectionStatus() {
   // initial connect otherwise flashes it on every page load.
   if (!hasBeenConnected && !showReconnected) return null;
 
+  // md:left-14 keeps the banner clear of the refresh button in the icon sidebar.
   if (showReconnected) {
     return (
-      <div className="fixed bottom-0 inset-x-0 z-50 flex items-center justify-center gap-2 px-4 py-1.5 bg-green-500 dark:bg-green-600 text-white text-sm font-medium">
+      <div className="fixed bottom-0 inset-x-0 md:left-14 z-50 flex items-center justify-center gap-2 px-4 py-1.5 bg-green-500 dark:bg-green-600 text-white text-sm font-medium">
         <Wifi size={14} />
         Reconnected
       </div>
@@ -39,7 +40,7 @@ export function ConnectionStatus() {
   }
 
   return (
-    <div className="fixed bottom-0 inset-x-0 z-50 flex items-center justify-center gap-2 px-4 py-1.5 bg-amber-500 dark:bg-amber-600 text-white text-sm font-medium">
+    <div className="fixed bottom-0 inset-x-0 md:left-14 z-50 flex items-center justify-center gap-2 px-4 py-1.5 bg-amber-500 dark:bg-amber-600 text-white text-sm font-medium">
       <WifiOff size={14} />
       {status === 'connecting' ? 'Reconnecting…' : 'Connection lost — reconnecting…'}
     </div>

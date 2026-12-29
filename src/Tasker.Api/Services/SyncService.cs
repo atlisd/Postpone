@@ -3,7 +3,7 @@ using Tasker.Api.Hubs;
 
 namespace Tasker.Api.Services;
 
-public class SyncService(IHubContext<SyncHub> hub) : ISyncService
+public class SyncService(IHubContext<SyncHub> hub, SyncConnectionTracker tracker) : ISyncService
 {
     public async Task TaskCreated(Guid projectId, object task)
     {
@@ -28,6 +28,38 @@ public class SyncService(IHubContext<SyncHub> hub) : ISyncService
     public async Task ProjectUpdated(Guid projectId)
     {
         await hub.Clients.Group($"project:{projectId}").SendAsync("ProjectUpdated", new { projectId });
+    }
+
+    /// <summary>
+    /// Users gained access to projects (created, shared, joined a household). The hub only joins
+    /// project groups on connect, so already-open connections must be added here or they miss
+    /// every later task event in those projects.
+    /// </summary>
+    public async Task ProjectAccessGranted(IEnumerable<Guid> userIds, IEnumerable<Guid> projectIds)
+    {
+        var users = userIds.ToList();
+        var projects = projectIds.ToList();
+        if (projects.Count == 0) return;
+
+        foreach (var connectionId in tracker.GetConnections(users))
+            foreach (var projectId in projects)
+                await hub.Groups.AddToGroupAsync(connectionId, $"project:{projectId}");
+
+        await NotifyUsers(users, "ProjectCreated");
+    }
+
+    /// <summary>Counterpart of <see cref="ProjectAccessGranted"/>: stop sending task events to these users.</summary>
+    public async Task ProjectAccessRevoked(IEnumerable<Guid> userIds, IEnumerable<Guid> projectIds)
+    {
+        var users = userIds.ToList();
+        var projects = projectIds.ToList();
+        if (projects.Count == 0) return;
+
+        foreach (var connectionId in tracker.GetConnections(users))
+            foreach (var projectId in projects)
+                await hub.Groups.RemoveFromGroupAsync(connectionId, $"project:{projectId}");
+
+        await NotifyUsers(users, "ProjectDeleted");
     }
 
     public async Task NotifyUsers(IEnumerable<Guid> userIds, string eventName)

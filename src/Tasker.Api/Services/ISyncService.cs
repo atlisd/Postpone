@@ -7,6 +7,8 @@ public interface ISyncService
     Task TaskDeleted(Guid projectId, Guid taskId);
     Task SubtaskUpdated(Guid projectId, Guid taskId);
     Task ProjectUpdated(Guid projectId);
+    Task ProjectAccessGranted(IEnumerable<Guid> userIds, IEnumerable<Guid> projectIds);
+    Task ProjectAccessRevoked(IEnumerable<Guid> userIds, IEnumerable<Guid> projectIds);
     Task NotifyUsers(IEnumerable<Guid> userIds, string eventName);
     Task FolderCreated(Guid userId);
     Task FolderUpdated(Guid userId);

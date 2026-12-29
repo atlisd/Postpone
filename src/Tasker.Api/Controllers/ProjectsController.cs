@@ -73,15 +73,8 @@ public class ProjectsController(TaskerDbContext db, IProjectAccessService access
         db.Projects.Add(project);
         await db.SaveChangesAsync();
 
-        // Notify household members about the new project
-        if (project.HouseholdId.HasValue)
-        {
-            var memberIds = await db.HouseholdMembers
-                .Where(hm => hm.HouseholdId == project.HouseholdId.Value)
-                .Select(hm => hm.UserId)
-                .ToListAsync();
-            await sync.NotifyUsers(memberIds, "ProjectCreated");
-        }
+        // Subscribe and notify the owner's other devices, plus household members
+        await sync.ProjectAccessGranted(await GetUserIdsWithAccess(project), [project.Id]);
 
         var owner = await db.Users.FindAsync(userId);
         return Created($"/api/projects/{project.Id}", new ProjectResponse(
@@ -171,19 +164,12 @@ public class ProjectsController(TaskerDbContext db, IProjectAccessService access
         if (project.IsInbox)
             return BadRequest(new { message = "The Inbox project cannot be deleted." });
 
-        var householdId = project.HouseholdId;
+        // Collected first: deleting the project also deletes its shares
+        var userIds = await GetUserIdsWithAccess(project);
         db.Projects.Remove(project);
         await db.SaveChangesAsync();
 
-        // Notify household members about the deleted project
-        if (householdId.HasValue)
-        {
-            var memberIds = await db.HouseholdMembers
-                .Where(hm => hm.HouseholdId == householdId.Value)
-                .Select(hm => hm.UserId)
-                .ToListAsync();
-            await sync.NotifyUsers(memberIds, "ProjectDeleted");
-        }
+        await sync.ProjectAccessRevoked(userIds, [id]);
 
         return NoContent();
     }
@@ -248,7 +234,7 @@ public class ProjectsController(TaskerDbContext db, IProjectAccessService access
         await db.SaveChangesAsync();
 
         await sync.ProjectUpdated(id);
-        await sync.NotifyUsers([request.UserId], "ProjectCreated");
+        await sync.ProjectAccessGranted([request.UserId], [id]);
 
         return NoContent();
     }
@@ -268,8 +254,23 @@ public class ProjectsController(TaskerDbContext db, IProjectAccessService access
         await db.SaveChangesAsync();
 
         await sync.ProjectUpdated(id);
-        await sync.NotifyUsers([userId], "ProjectDeleted");
+        // A household member keeps access without the direct share
+        if (!await access.CanAccessProjectAsync(userId, id))
+            await sync.ProjectAccessRevoked([userId], [id]);
 
         return NoContent();
+    }
+
+    /// <summary>Owner, direct shares and household members.</summary>
+    private async Task<List<Guid>> GetUserIdsWithAccess(Project project)
+    {
+        var userIds = await db.ProjectShares
+            .Where(ps => ps.ProjectId == project.Id)
+            .Select(ps => ps.UserId)
+            .Union(db.HouseholdMembers
+                .Where(hm => hm.HouseholdId == project.HouseholdId)
+                .Select(hm => hm.UserId))
+            .ToListAsync();
+        return userIds.Append(project.OwnerId).Distinct().ToList();
     }
 }

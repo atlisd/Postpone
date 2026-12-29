@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router';
 import { CalendarDays, Search, SquareCheck, User } from 'lucide-react';
+import { RefreshButton } from './RefreshButton';
 import { useAuth } from '../../contexts/AuthContext';
 
 const taskRoutes = ['/app/today', '/app/tomorrow', '/app/next7days', '/app/all', '/app/assigned', '/app/projects/', '/app/tags/'];
@@ -95,6 +96,10 @@ export function IconSidebar() {
         <Search size={20} />
       </button>
 
+      {/* Reconnect + refetch (installed web apps have no browser refresh button) */}
+      <div className="mt-auto">
+        <RefreshButton />
+      </div>
     </aside>
   );
 }

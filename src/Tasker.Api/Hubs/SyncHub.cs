@@ -8,7 +8,7 @@ using Tasker.Api.Services;
 namespace Tasker.Api.Hubs;
 
 [Authorize]
-public class SyncHub(IServiceScopeFactory scopeFactory) : Hub
+public class SyncHub(IServiceScopeFactory scopeFactory, SyncConnectionTracker tracker) : Hub
 {
     public override async Task OnConnectedAsync()
     {
@@ -18,6 +18,10 @@ public class SyncHub(IServiceScopeFactory scopeFactory) : Hub
             Context.Abort();
             return;
         }
+
+        // Track before querying: a project created in between is then joined by either the query
+        // below or SyncService.ProjectAccessGranted, never missed by both.
+        tracker.Add(userId, Context.ConnectionId);
 
         // Join groups for all accessible projects
         using var scope = scopeFactory.CreateScope();
@@ -33,6 +37,12 @@ public class SyncHub(IServiceScopeFactory scopeFactory) : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, $"user:{userId}");
 
         await base.OnConnectedAsync();
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        tracker.Remove(GetUserId(), Context.ConnectionId);
+        await base.OnDisconnectedAsync(exception);
     }
 
     public async Task JoinProject(string projectId)
