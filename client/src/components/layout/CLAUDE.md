@@ -13,6 +13,7 @@
 | Sidebar project/folder reorder, into-folder, merge | **Custom engine** — `layout/sidebarDrag/useSidebarDrag.ts` |
 | Task chip → sidebar project / Inbox | @dnd-kit (AppShell `DndContext`) |
 | Task reorder in `ProjectTaskList` | @dnd-kit (AppShell `DndContext`) |
+| Task → date group in Next 7 Days | @dnd-kit (AppShell `DndContext`), target found by `smart-lists/useDateGroupDrag.ts` |
 | Calendar chip drags, subtask reorder | @dnd-kit (own isolated `DndContext`s) |
 
 **The boundary invariant:** sidebar project rows keep a dnd-kit `useDroppable`
@@ -22,6 +23,13 @@ registration with data `{ type: 'sidebar-project', projectId, projectName }` (In
 dnd-kit; dnd-kit never sees sidebar row drags (rows aren't dnd-kit draggables).
 AppShell's `DndContext` uses plain `pointerWithin` — do not reintroduce per-source
 collision filtering; it only existed for the old dnd-kit sidebar sortables.
+
+**Date groups are not dnd-kit droppables.** `useDateGroupDrag` listens with `useDndMonitor`
+and finds the group under the pointer with `elementsFromPoint` on `[data-date-group]`.
+dnd-kit's rects ignore clipping, so a group scrolled behind the page header would catch
+drops made there. `over` in these drags is a task row or a sidebar project; AppShell ignores
+the former. The `DragOverlay` wrapper is as wide as the row and must stay
+`pointer-events-none`, or it hides the groups from the hit test.
 
 ## The custom engine (`sidebarDrag/`)
 

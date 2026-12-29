@@ -1,5 +1,7 @@
 import { api } from './client';
 import type { TaskResponse, ReminderResponse } from '../types/api';
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { withLocalDate } from '../lib/dates';
 import { getShowOverdue, type OverdueToggleList } from '../lib/showOverdue';
 
 export async function listTasks(projectId: string, includeCompleted = false): Promise<TaskResponse[]> {
@@ -61,6 +63,17 @@ export async function moveTask(id: string, projectId: string): Promise<TaskRespo
 
 export async function updateTaskDueDate(id: string, dueDate: string | null): Promise<TaskResponse> {
   return api.put(`api/tasks/${id}/due-date`, { json: { dueDate } }).json<TaskResponse>();
+}
+
+/** Move a non-recurring task to another date, keeping its time of day and its duration. */
+export async function moveTaskToDate(task: TaskResponse, newDate: string): Promise<TaskResponse> {
+  return updateTask(task.id, {
+    dueDate: newDate,
+    dueDateTime: task.dueDateTime ? withLocalDate(task.dueDateTime, newDate) : undefined,
+    endDate: task.endDate && task.dueDate
+      ? format(addDays(parseISO(newDate), differenceInCalendarDays(parseISO(task.endDate), parseISO(task.dueDate))), 'yyyy-MM-dd')
+      : undefined,
+  });
 }
 
 export async function reorderTasks(projectId: string, orderedIds: string[]): Promise<void> {

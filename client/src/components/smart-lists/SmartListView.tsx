@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getSmartList, createTask, completeTask, uncompleteTask, completeOccurrence, uncompleteOccurrence } from '../../api/tasks';
+import { getSmartList, createTask, completeTask, uncompleteTask, completeOccurrence, uncompleteOccurrence, moveTaskToDate, rescheduleOccurrence, splitSeriesFrom } from '../../api/tasks';
 import { listProjects } from '../../api/projects';
 import { updateProfile } from '../../api/auth';
 import type { AllTasksGroupBy, TaskResponse } from '../../types/api';
 import { TaskItem } from '../tasks/TaskItem';
 import { TaskDetailPanel } from '../tasks/TaskDetailPanel';
 import { AddTaskInput } from '../tasks/AddTaskInput';
-import { groupByDate } from '../../lib/dates';
+import { OccurrenceRescheduleModal } from '../calendar/OccurrenceRescheduleModal';
+import { TaskDragGhost } from './TaskDragGhost';
+import { useDateGroupDrag } from './useDateGroupDrag';
+import { groupByDate, withLocalDate } from '../../lib/dates';
 import { format, addDays, parseISO } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLocale } from '../../contexts/LocaleContext';
@@ -35,6 +38,9 @@ const byDueDate = (a: TaskResponse, b: TaskResponse) => {
   }
   return b.priority - a.priority;
 };
+
+/** Identifies a row: occurrences of a recurring task share the task's id. Matches TaskItem's drag id. */
+const rowId = (task: TaskResponse) => `${task.id}_${task.occurrenceDate ?? 'single'}`;
 
 const COLLAPSED_GROUPS_KEY = 'smartlist-collapsed-groups';
 
@@ -65,6 +71,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
   const [loading, setLoading] = useState(true);
   const fetchVersionRef = useRef(0);
   const showOverdue = useShowOverdue(type);
+  const [pendingReschedule, setPendingReschedule] = useState<{ task: TaskResponse; newDate: string } | null>(null);
   const [showGroupByMenu, setShowGroupByMenu] = useState(false);
   // Only All Tasks offers a choice of grouping; the other lists have a fixed one.
   const [groupBy, setGroupBy] = useState<AllTasksGroupBy>(user?.allTasksGroupBy ?? 'project');
@@ -135,12 +142,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
         // When only a time was parsed (no explicit date), rebase dueDateTime onto the
         // smart-list date instead of the default "today" that parseNaturalDate used.
         if (resolvedDueDateTime && resolvedDueDate) {
-          const t = new Date(resolvedDueDateTime);
-          const base = parseISO(resolvedDueDate);
-          resolvedDueDateTime = new Date(
-            base.getFullYear(), base.getMonth(), base.getDate(),
-            t.getHours(), t.getMinutes()
-          ).toISOString();
+          resolvedDueDateTime = withLocalDate(resolvedDueDateTime, resolvedDueDate);
         }
       }
       await createTask(inboxProjectId, { title, dueDate: resolvedDueDate, dueDateTime: resolvedDueDateTime, tagIds });
@@ -191,6 +193,26 @@ export function SmartListView({ type, title }: SmartListViewProps) {
       toast.error('Failed to update task');
     }
   };
+
+  const reschedule = async (move: () => Promise<unknown>) => {
+    setPendingReschedule(null);
+    try {
+      await move();
+      await fetchData();
+    } catch {
+      toast.error('Failed to reschedule task');
+    }
+  };
+
+  const canDropOnDate = type === 'next7days';
+  const { draggedId, overDate } = useDateGroupDrag(canDropOnDate, (dragId, newDate) => {
+    const task = tasks.find(t => rowId(t) === dragId);
+    if (!task || task.dueDate === newDate) return;
+    // Recurring occurrence: ask whether to move only this one or the following ones too
+    if (task.occurrenceDate) setPendingReschedule({ task, newDate });
+    else reschedule(() => moveTaskToDate(task, newDate));
+  });
+  const draggedTask = draggedId ? tasks.find(t => rowId(t) === draggedId) : undefined;
 
   const changeGroupBy = async (value: AllTasksGroupBy) => {
     const previous = groupBy;
@@ -415,8 +437,17 @@ export function SmartListView({ type, title }: SmartListViewProps) {
               <p className="text-sm mt-1">Nothing to show here</p>
             </div>
           ) : (
-            Array.from(groups.entries()).map(([groupName, groupTasks]) => (
-              <div key={groupName} className="not-first:mt-8">
+            Array.from(groups.entries()).map(([groupName, groupTasks]) => {
+              // Overdue spans several dates, so there is no single date to drop onto
+              const dropDate = canDropOnDate && groupName !== 'Overdue' ? groupTasks[0].dueDate : null;
+              const isDropTarget = !!draggedTask && !!dropDate && dropDate === overDate && dropDate !== draggedTask.dueDate;
+              return (
+              <div
+                key={groupName}
+                data-date-group={dropDate ?? undefined}
+                data-drop-target={isDropTarget || undefined}
+                className={`not-first:mt-8 ${isDropTarget ? 'bg-blue-50 dark:bg-blue-900/20 outline-2 -outline-offset-2 outline-blue-400' : ''}`}
+              >
                 {groupName && (
                   <h3 className={`border-b text-base font-semibold ${groupName === 'Overdue' ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400' : 'bg-blue-50 dark:bg-gray-800 border-blue-200 dark:border-gray-700 text-blue-700 dark:text-sky-300'}`}>
                     <button
@@ -437,7 +468,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
                 )}
                 {!isCollapsed(groupName) && groupTasks.map((task) => (
                   <TaskItem
-                    key={`${task.id}_${task.occurrenceDate ?? 'single'}`}
+                    key={rowId(task)}
                     task={task}
                     onToggleComplete={handleToggleComplete}
                     onSelect={setSelectedTask}
@@ -446,7 +477,8 @@ export function SmartListView({ type, title }: SmartListViewProps) {
                   />
                 ))}
               </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
@@ -459,6 +491,17 @@ export function SmartListView({ type, title }: SmartListViewProps) {
           onToggleComplete={handleToggleComplete}
         />
       )}
+
+      {canDropOnDate && <TaskDragGhost task={draggedTask} />}
+
+      <OccurrenceRescheduleModal
+        pending={pendingReschedule}
+        onCancel={() => setPendingReschedule(null)}
+        onThisOnly={() => pendingReschedule && reschedule(() =>
+          rescheduleOccurrence(pendingReschedule.task.id, pendingReschedule.task.occurrenceDate!, pendingReschedule.newDate))}
+        onThisAndFollowing={() => pendingReschedule && reschedule(() =>
+          splitSeriesFrom(pendingReschedule.task.id, pendingReschedule.task.occurrenceDate!, pendingReschedule.newDate))}
+      />
     </div>
   );
 }

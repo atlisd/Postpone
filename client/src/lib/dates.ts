@@ -26,6 +26,15 @@ export function formatDueTime(dueDateTimeUtc: string | null, locale: Locale): st
   return format(new Date(normalized), 'p', { locale });
 }
 
+/** Same local time of day, on another date (yyyy-MM-dd). */
+export function withLocalDate(dateTimeUtc: string, dateStr: string): string {
+  const normalized = /[Z+-]\d*$/.test(dateTimeUtc) ? dateTimeUtc : dateTimeUtc + 'Z';
+  const time = new Date(normalized);
+  const date = parseISO(dateStr);
+  date.setHours(time.getHours(), time.getMinutes());
+  return date.toISOString();
+}
+
 export const DEFAULT_COUNTDOWN_PRECISION = 2;
 /** Precision value meaning the countdown badge is hidden entirely. */
 export const COUNTDOWN_OFF = 0;
