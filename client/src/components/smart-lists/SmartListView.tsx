@@ -15,7 +15,7 @@ import { TaskListSkeleton } from '../shared/TaskListSkeleton';
 import { toast } from 'sonner';
 import { hasOverdueToggle, setShowOverdue, useShowOverdue } from '../../lib/showOverdue';
 import { PRIORITIES, getPriority } from '../../lib/priorities';
-import { ChevronDown, Check, Flag, Layers } from 'lucide-react';
+import { ChevronDown, ChevronRight, Check, Flag, Layers } from 'lucide-react';
 
 type SmartListType = 'today' | 'tomorrow' | 'next7days' | 'all' | 'assigned-to-me' | 'priority';
 
@@ -33,6 +33,19 @@ const byDueDate = (a: TaskResponse, b: TaskResponse) => {
     return a.dueDate < b.dueDate ? -1 : 1;
   }
   return b.priority - a.priority;
+};
+
+const COLLAPSED_GROUPS_KEY = 'smartlist-collapsed-groups';
+
+/** Collapsed group names, keyed by list and grouping. */
+type CollapsedGroups = Record<string, string[]>;
+
+const loadCollapsedGroups = (): CollapsedGroups => {
+  try {
+    return JSON.parse(localStorage.getItem(COLLAPSED_GROUPS_KEY) ?? '{}') as CollapsedGroups;
+  } catch {
+    return {};
+  }
 };
 
 interface SmartListViewProps {
@@ -54,6 +67,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
   const [showGroupByMenu, setShowGroupByMenu] = useState(false);
   // Only All Tasks offers a choice of grouping; the other lists have a fixed one.
   const [groupBy, setGroupBy] = useState<AllTasksGroupBy>(user?.allTasksGroupBy ?? 'project');
+  const [collapsedGroups, setCollapsedGroups] = useState(loadCollapsedGroups);
   const [showPriorityFilter, setShowPriorityFilter] = useState(false);
   const [selectedPriorities, setSelectedPriorities] = useState<Set<number>>(() => {
     if (type !== 'priority') return new Set();
@@ -189,6 +203,19 @@ export function SmartListView({ type, title }: SmartListViewProps) {
       setGroupBy(previous);
       toast.error('Failed to save grouping');
     }
+  };
+
+  const collapseScope = type === 'all' ? `all:${groupBy}` : type;
+  const isCollapsed = (groupName: string) => !!collapsedGroups[collapseScope]?.includes(groupName);
+
+  const toggleGroup = (groupName: string) => {
+    const current = collapsedGroups[collapseScope] ?? [];
+    const next = {
+      ...collapsedGroups,
+      [collapseScope]: current.includes(groupName) ? current.filter(n => n !== groupName) : [...current, groupName],
+    };
+    localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify(next));
+    setCollapsedGroups(next);
   };
 
   const togglePriorityFilter = (value: number) => {
@@ -384,13 +411,24 @@ export function SmartListView({ type, title }: SmartListViewProps) {
             Array.from(groups.entries()).map(([groupName, groupTasks]) => (
               <div key={groupName} className="not-first:mt-8">
                 {groupName && (
-                  <div className={`px-4 py-2.5 border-b ${groupName === 'Overdue' ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' : 'bg-blue-50 dark:bg-gray-800 border-blue-200 dark:border-gray-700'}`}>
-                    <h3 className={`text-base font-semibold ${isDateGrouped ? 'first-letter:uppercase ' : ''}${groupName === 'Overdue' ? 'text-red-700 dark:text-red-400' : 'text-blue-700 dark:text-sky-300'}`}>
-                      {groupName}
-                    </h3>
-                  </div>
+                  <h3 className={`border-b text-base font-semibold ${groupName === 'Overdue' ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400' : 'bg-blue-50 dark:bg-gray-800 border-blue-200 dark:border-gray-700 text-blue-700 dark:text-sky-300'}`}>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(groupName)}
+                      aria-expanded={!isCollapsed(groupName)}
+                      className="w-full flex items-center gap-2 px-4 py-2.5 text-left"
+                    >
+                      {isCollapsed(groupName)
+                        ? <ChevronRight size={16} className="shrink-0" />
+                        : <ChevronDown size={16} className="shrink-0" />}
+                      <span className={`min-w-0 break-words ${isDateGrouped ? 'first-letter:uppercase' : ''}`}>{groupName}</span>
+                      {isCollapsed(groupName) && (
+                        <span aria-hidden="true" className="text-sm font-normal opacity-70">{groupTasks.length}</span>
+                      )}
+                    </button>
+                  </h3>
                 )}
-                {groupTasks.map((task) => (
+                {!isCollapsed(groupName) && groupTasks.map((task) => (
                   <TaskItem
                     key={`${task.id}_${task.occurrenceDate ?? 'single'}`}
                     task={task}

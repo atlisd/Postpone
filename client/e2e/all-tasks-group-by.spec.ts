@@ -100,6 +100,29 @@ test.describe('Group by in All Tasks', () => {
     expect(await order(page)).toEqual([OVERDUE, TOMORROW, LATER, UNDATED]);
   });
 
+  test('groups collapse, and stay collapsed after a reload', async ({ page, request }) => {
+    await setAllTasksGroupBy(request, 'project');
+    await page.goto('/app/all');
+    const toggle = header(page, PROJECT_A).getByRole('button');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toContainText('2');
+    expect(await order(page)).toEqual([OVERDUE, TOMORROW]);
+
+    await page.reload();
+    await expect(row(page, TOMORROW)).toHaveCount(1);
+    expect(await order(page)).toEqual([OVERDUE, TOMORROW]);
+
+    // Collapsing is tracked per grouping
+    await groupBy(page, 'Project', 'Date');
+    expect(await order(page)).toEqual([OVERDUE, TOMORROW, LATER, UNDATED]);
+    await groupBy(page, 'Date', 'Project');
+
+    await toggle.click();
+    expect(await order(page)).toEqual([LATER, UNDATED, OVERDUE, TOMORROW]);
+  });
+
   test('is only offered in All Tasks', async ({ page }) => {
     await page.goto('/app/next7days');
     await expect(row(page, TOMORROW)).toHaveCount(1);
