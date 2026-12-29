@@ -6,12 +6,18 @@ const TS = Date.now();
 const PROJECT_NAME = `Reschedule Test ${TS}`;
 const TASK_TITLE = `Period Tracker ${TS}`;
 
-function pad(n: number) {
-  return String(n).padStart(2, '0');
-}
+/**
+ * "Today" for the browser: noon on the 10th of last month. Mid-month keeps every date these tests
+ * use (up to today+9) in one month grid whatever day the suite runs. It has to be in the past, or
+ * the client treats its freshly issued access token as expired.
+ */
+const now = new Date();
+const TODAY = new Date(now.getFullYear(), now.getMonth() - 1, 10, 12);
 
-function formatDate(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function daysFromToday(days: number): Date {
+  const d = new Date(TODAY);
+  d.setDate(d.getDate() + days);
+  return d;
 }
 
 /** Switch the calendar to Month view if not already there, and wait for it to render. */
@@ -50,7 +56,7 @@ async function findDayCell(page: import('@playwright/test').Page, dayNum: number
     const text = await dayLabel.textContent();
     if (text?.trim() === String(dayNum)) return cell;
   }
-  return null;
+  throw new Error(`No ${isToday ? 'today ' : ''}cell for day ${dayNum} in the month grid`);
 }
 
 /** Perform a mouse drag from source to target. */
@@ -80,6 +86,7 @@ test.describe('Recurring task reschedule modal', () => {
 
     // Create project + recurring task via UI (serial, runs once)
     const ctx = await browser.newContext();
+    await ctx.clock.setFixedTime(TODAY);
     const pg = await ctx.newPage();
     await pg.goto('/login');
     await pg.getByLabel('Email').fill(process.env.TEST_EMAIL ?? 'admin@example.com');
@@ -110,7 +117,7 @@ test.describe('Recurring task reschedule modal', () => {
     await pg.getByRole('button', { name: 'Pick date' }).click();
     const calPopup = pg.locator('.absolute.top-full');
     await expect(calPopup).toBeVisible({ timeout: 3000 });
-    const todayNum = String(new Date().getDate());
+    const todayNum = String(TODAY.getDate());
     await calPopup.locator('button').filter({ hasText: new RegExp(`^${todayNum}$`) }).first().click();
     await pg.waitForTimeout(300);
 
@@ -123,6 +130,10 @@ test.describe('Recurring task reschedule modal', () => {
     await ctx.close();
   });
 
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(TODAY);
+  });
+
   test.afterAll(async ({ request }) => {
     await deleteProjectsByPrefix(request, 'Reschedule Test ');
   });
@@ -131,23 +142,15 @@ test.describe('Recurring task reschedule modal', () => {
     await page.goto('/app/calendar');
     await switchToMonthView(page);
 
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    if (tomorrow.getMonth() !== today.getMonth()) {
-      test.skip();
-      return;
-    }
+    const today = TODAY;
+    const tomorrow = daysFromToday(1);
 
     const todayCell = await findDayCell(page, today.getDate(), true);
-    if (!todayCell) { test.skip(); return; }
     const chip = todayCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE }).first();
     await chip.scrollIntoViewIfNeeded();
     await expect(chip).toBeVisible({ timeout: 5000 });
 
     const tomorrowCell = await findDayCell(page, tomorrow.getDate(), false);
-    if (!tomorrowCell) { test.skip(); return; }
 
     await drag(page, chip, tomorrowCell);
 
@@ -166,22 +169,14 @@ test.describe('Recurring task reschedule modal', () => {
     await page.goto('/app/calendar');
     await switchToMonthView(page);
 
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    if (tomorrow.getMonth() !== today.getMonth()) {
-      test.skip();
-      return;
-    }
+    const today = TODAY;
+    const tomorrow = daysFromToday(1);
 
     const todayCell = await findDayCell(page, today.getDate(), true);
-    if (!todayCell) { test.skip(); return; }
     const chip = todayCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE }).first();
     await expect(chip).toBeVisible({ timeout: 5000 });
 
     const tomorrowCell = await findDayCell(page, tomorrow.getDate(), false);
-    if (!tomorrowCell) { test.skip(); return; }
 
     await drag(page, chip, tomorrowCell);
     await expect(page.getByText('Move Recurring Task')).toBeVisible({ timeout: 5000 });
@@ -196,24 +191,15 @@ test.describe('Recurring task reschedule modal', () => {
     await page.goto('/app/calendar');
     await switchToMonthView(page);
 
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const nextCycle = new Date(today);
-    nextCycle.setDate(nextCycle.getDate() + 7);
-
-    if (tomorrow.getMonth() !== today.getMonth()) {
-      test.skip();
-      return;
-    }
+    const today = TODAY;
+    const tomorrow = daysFromToday(1);
+    const nextCycle = daysFromToday(7);
 
     const todayCell = await findDayCell(page, today.getDate(), true);
-    if (!todayCell) { test.skip(); return; }
     const chip = todayCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE }).first();
     await expect(chip).toBeVisible({ timeout: 5000 });
 
     const tomorrowCell = await findDayCell(page, tomorrow.getDate(), false);
-    if (!tomorrowCell) { test.skip(); return; }
 
     await drag(page, chip, tomorrowCell);
     await expect(page.getByText('Move Recurring Task')).toBeVisible({ timeout: 5000 });
@@ -226,13 +212,9 @@ test.describe('Recurring task reschedule modal', () => {
     // Tomorrow's cell should have the chip
     await expect(tomorrowCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE })).toBeVisible({ timeout: 5000 });
 
-    // If next cycle is still in this month, it should still be on the original +7 date (unaffected)
-    if (nextCycle.getMonth() === today.getMonth()) {
-      const nextCycleCell = await findDayCell(page, nextCycle.getDate(), false);
-      if (nextCycleCell) {
-        await expect(nextCycleCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE })).toBeVisible({ timeout: 3000 });
-      }
-    }
+    // The next cycle should still be on the original +7 date (unaffected)
+    const nextCycleCell = await findDayCell(page, nextCycle.getDate(), false);
+    await expect(nextCycleCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE })).toBeVisible({ timeout: 3000 });
   });
 
   test('"This and following" moves the occurrence and shifts all following', async ({ page }) => {
@@ -241,33 +223,18 @@ test.describe('Recurring task reschedule modal', () => {
 
     // After "Only this" in the previous test, tomorrow now has today's occurrence.
     // We now want to drag tomorrow's occurrence to day-after-tomorrow and choose "this and following".
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const dayAfterTomorrow = new Date(today);
-    dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 2);
+    const tomorrow = daysFromToday(1);
+    const dayAfterTomorrow = daysFromToday(2);
     // The +7 cycle was originally at today+7; after split it should be at dayAfterTomorrow+7 = today+9
-    const originalNextCycle = new Date(today);
-    originalNextCycle.setDate(originalNextCycle.getDate() + 7);
-    const newNextCycle = new Date(today);
-    newNextCycle.setDate(newNextCycle.getDate() + 9);
-
-    if (
-      dayAfterTomorrow.getMonth() !== today.getMonth() ||
-      newNextCycle.getMonth() !== today.getMonth()
-    ) {
-      test.skip();
-      return;
-    }
+    const originalNextCycle = daysFromToday(7);
+    const newNextCycle = daysFromToday(9);
 
     // Find tomorrow's chip (rescheduled in prior test)
     const tomorrowCell = await findDayCell(page, tomorrow.getDate(), false);
-    if (!tomorrowCell) { test.skip(); return; }
     const chip = tomorrowCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE }).first();
     await expect(chip).toBeVisible({ timeout: 5000 });
 
     const dayAfterTomorrowCell = await findDayCell(page, dayAfterTomorrow.getDate(), false);
-    if (!dayAfterTomorrowCell) { test.skip(); return; }
 
     await drag(page, chip, dayAfterTomorrowCell);
     await expect(page.getByText('Move Recurring Task')).toBeVisible({ timeout: 5000 });
@@ -282,13 +249,9 @@ test.describe('Recurring task reschedule modal', () => {
 
     // The old next-cycle date (today+7) should be empty; the new next-cycle (today+9) should have a chip
     const originalNextCell = await findDayCell(page, originalNextCycle.getDate(), false);
-    if (originalNextCell) {
-      await expect(originalNextCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE })).not.toBeVisible();
-    }
+    await expect(originalNextCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE })).not.toBeVisible();
 
     const newNextCycleCell = await findDayCell(page, newNextCycle.getDate(), false);
-    if (newNextCycleCell) {
-      await expect(newNextCycleCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE })).toBeVisible({ timeout: 5000 });
-    }
+    await expect(newNextCycleCell.locator('[style*="border-left"]').filter({ hasText: TASK_TITLE })).toBeVisible({ timeout: 5000 });
   });
 });
