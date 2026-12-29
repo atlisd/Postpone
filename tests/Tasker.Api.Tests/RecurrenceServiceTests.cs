@@ -165,6 +165,71 @@ public class RecurrenceServiceTests
         Assert.Null((await db.Tasks.SingleAsync()).CompletedAt);
     }
 
+    [Fact]
+    public async Task MovingFirstOccurrenceAndFollowingIntoPast_MovesSeriesInPlace()
+    {
+        await using var db = CreateDb();
+        var start = new DateOnly(2026, 12, 29);
+        var taskId = Seed(db, "FREQ=WEEKLY;COUNT=3", seriesStart: start);
+        var task = await db.Tasks.SingleAsync();
+        task.DueDateTime = new DateTime(2026, 12, 29, 16, 30, 0, DateTimeKind.Utc);
+        task.EndDate = start.AddDays(1);
+        await db.SaveChangesAsync();
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+        await service.RescheduleOccurrenceAsync(taskId, start, start.AddDays(2));
+
+        var newStart = new DateOnly(2026, 12, 10);
+        var (original, moved) = await service.SplitSeriesFromAsync(taskId, start, newStart);
+
+        Assert.Same(original, moved);
+        Assert.Equal(new DateTime(2026, 12, 10, 16, 30, 0, DateTimeKind.Utc), moved.DueDateTime);
+        Assert.Equal(newStart.AddDays(1), moved.EndDate);
+        var result = await service.ExpandOccurrencesAsync(db.Tasks, newStart.AddDays(-30), start.AddDays(60));
+        Assert.Equal([newStart, newStart.AddDays(7), newStart.AddDays(14)], result.Select(r => r.DueDate!.Value));
+    }
+
+    [Fact]
+    public async Task MovingLaterOccurrenceAndFollowing_KeepsTagsAndRemindersAndDropsStaleOverrides()
+    {
+        await using var db = CreateDb();
+        var start = new DateOnly(2026, 12, 15);
+        var taskId = Seed(db, "FREQ=WEEKLY", seriesStart: start);
+        var tagId = Guid.NewGuid();
+        db.TaskTags.Add(new TaskTag { TaskId = taskId, TagId = tagId });
+        db.TaskReminders.Add(new TaskReminder { TaskId = taskId, OffsetMinutes = 15 });
+        await db.SaveChangesAsync();
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+        var second = start.AddDays(7);
+        await service.CompleteOccurrenceAsync(taskId, start);
+        await service.RescheduleOccurrenceAsync(taskId, second, second.AddDays(-1));
+
+        var (original, moved) = await service.SplitSeriesFromAsync(taskId, second, second.AddDays(-3));
+
+        Assert.NotEqual(original.Id, moved.Id);
+        Assert.Equal(tagId, Assert.Single(moved.TaskTags).TagId);
+        Assert.Equal(15, Assert.Single(moved.Reminders).OffsetMinutes);
+        Assert.Equal(start, Assert.Single(await db.RecurrenceExceptions.ToListAsync()).OriginalDate);
+    }
+
+    [Fact]
+    public async Task ReschedulingOccurrence_MovesItsTimeOverrideToo()
+    {
+        await using var db = CreateDb();
+        var start = new DateOnly(2026, 12, 29);
+        var taskId = Seed(db, "FREQ=WEEKLY", seriesStart: start);
+        db.RecurrenceExceptions.Add(new RecurrenceException
+        {
+            TaskId = taskId, OriginalDate = start,
+            OverriddenDueDateTime = new DateTime(2026, 12, 29, 9, 0, 0, DateTimeKind.Utc),
+        });
+        await db.SaveChangesAsync();
+        var service = new RecurrenceService(db, NullLogger<RecurrenceService>.Instance);
+
+        var ex = await service.RescheduleOccurrenceAsync(taskId, start, new DateOnly(2026, 12, 20));
+
+        Assert.Equal(new DateTime(2026, 12, 20, 9, 0, 0, DateTimeKind.Utc), ex.OverriddenDueDateTime);
+    }
+
     private static TaskerDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<TaskerDbContext>()

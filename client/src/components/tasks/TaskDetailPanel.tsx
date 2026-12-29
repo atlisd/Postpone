@@ -17,7 +17,7 @@ import { parseNaturalDate } from '../../lib/naturalDate';
 import { formatDueDate } from '../../lib/dates';
 import { X, Trash2, Plus, Check, Flag, UserPlus, FolderOpen, GripVertical, Tag, Eye, EyeOff, CalendarDays } from 'lucide-react';
 import type { TaskResponse, ProjectResponse } from '../../types/api';
-import { updateTask, deleteTask, createSubtask, updateSubtask, deleteSubtask, reorderSubtasks, toggleOccurrenceSubtask, setRecurrence, removeRecurrence, moveTask, skipOccurrence, editOccurrence, addTagToTask, removeTagFromTask, updateSeriesTime } from '../../api/tasks';
+import { updateTask, deleteTask, createSubtask, updateSubtask, deleteSubtask, reorderSubtasks, toggleOccurrenceSubtask, setRecurrence, removeRecurrence, moveTask, skipOccurrence, editOccurrence, addTagToTask, removeTagFromTask, updateSeriesTime, rescheduleOccurrence, splitSeriesFrom } from '../../api/tasks';
 import { listTags, createTag } from '../../api/tags';
 import type { TagFull } from '../../types/api';
 import type { SubtaskResponse } from '../../types/api';
@@ -28,6 +28,7 @@ import { parseUrls, isPwa } from '../../lib/urls';
 import { RecurrencePicker } from './RecurrencePicker';
 import { RemindersSection } from './RemindersSection';
 import { OccurrenceDeleteModal } from './OccurrenceDeleteModal';
+import { OccurrenceRescheduleModal } from '../calendar/OccurrenceRescheduleModal';
 import { toast } from 'sonner';
 
 function DescriptionWithLinks({ text, onClick }: { text: string; onClick: () => void }) {
@@ -212,6 +213,7 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
   const [saving, setSaving] = useState(false);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [pendingReschedule, setPendingReschedule] = useState<{ task: TaskResponse; newDate: string } | null>(null);
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [projects, setProjects] = useState<ProjectResponse[]>([]);
   const [allTags, setAllTags] = useState<TagFull[]>([]);
@@ -372,6 +374,34 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
     }
   };
 
+  const cancelReschedule = () => {
+    setPendingReschedule(null);
+    dueDateRef.current = task.dueDate ?? '';
+    setDueDate(task.dueDate ?? '');
+  };
+
+  const handleReschedule = async (scope: 'this' | 'following') => {
+    if (!pendingReschedule) return;
+    const { task: target, newDate } = pendingReschedule;
+    setPendingReschedule(null);
+    setSaving(true);
+    try {
+      if (scope === 'this') {
+        await rescheduleOccurrence(target.id, target.occurrenceDate!, newDate);
+      } else {
+        await splitSeriesFrom(target.id, target.occurrenceDate!, newDate);
+        // The occurrence this panel shows no longer exists under the same id/date
+        onClose();
+      }
+      onUpdate();
+    } catch {
+      toast.error('Failed to reschedule task');
+      cancelReschedule();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (task.occurrenceDate) {
       setShowDeleteModal(true);
@@ -516,7 +546,10 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
   const applyNaturalDate = () => {
     if (!naturalParsed) return;
     const newDate = naturalParsed.dueDate;
-    const newTime = naturalParsed.dueDateTime ? extractLocalTime(naturalParsed.dueDateTime) : '';
+    // An occurrence's time belongs to the whole series, so a date-only input must not clear it
+    const newTime = naturalParsed.dueDateTime
+      ? extractLocalTime(naturalParsed.dueDateTime)
+      : task.occurrenceDate ? dueTimeRef.current : '';
     dueDateRef.current = newDate;
     dueTimeRef.current = newTime;
     setDueDate(newDate);
@@ -528,7 +561,12 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
   // Save on blur for title/description
   const handleBlur = () => {
     setIsEditingDescription(false);
-    if (title !== task.title || description !== task.description || priority !== task.priority || hideFromCalendar !== task.hideFromCalendar || skipNotification !== task.skipNotification || dueDateRef.current !== (task.dueDate ?? '') || dueTimeRef.current !== originalDueTime || endDateRef.current !== (task.endDate ?? '')) {
+    const dateChanged = dueDateRef.current !== (task.dueDate ?? '');
+    // Moving a recurring occurrence: ask whether to move only this or this-and-following
+    if (task.occurrenceDate && dateChanged && dueDateRef.current) {
+      setPendingReschedule({ task, newDate: dueDateRef.current });
+    }
+    if (title !== task.title || description !== task.description || priority !== task.priority || hideFromCalendar !== task.hideFromCalendar || skipNotification !== task.skipNotification || (dateChanged && !(task.occurrenceDate && dueDateRef.current)) || dueTimeRef.current !== originalDueTime || endDateRef.current !== (task.endDate ?? '')) {
       handleSave();
     }
   };
@@ -940,6 +978,13 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
       onCancel={() => setShowDeleteModal(false)}
       onThisOnly={handleDeleteThisOnly}
       onAll={handleDeleteAll}
+    />
+
+    <OccurrenceRescheduleModal
+      pending={pendingReschedule}
+      onCancel={cancelReschedule}
+      onThisOnly={() => handleReschedule('this')}
+      onThisAndFollowing={() => handleReschedule('following')}
     />
     </>
   );

@@ -450,7 +450,8 @@ public class TasksController(TaskerDbContext db, IProjectAccessService access, I
         var newTaskResponse = await GetTaskResponse(newTask.Id);
 
         await sync.TaskUpdated(task.ProjectId, updatedTaskResponse);
-        await sync.TaskCreated(task.ProjectId, newTaskResponse);
+        if (newTask.Id != original.Id)
+            await sync.TaskCreated(task.ProjectId, newTaskResponse);
 
         return Ok(new SplitSeriesResponse(updatedTaskResponse, newTaskResponse));
     }

@@ -187,6 +187,9 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
     {
         var exception = await GetOrCreateExceptionAsync(seriesId, occurrenceDate);
         exception.OverriddenDueDate = newDate;
+        // A per-occurrence time override carries its own date, which must follow the move
+        if (exception.OverriddenDueDateTime is { } time)
+            exception.OverriddenDueDateTime = WithDate(time, newDate);
         await db.SaveChangesAsync();
         return exception;
     }
@@ -196,8 +199,18 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
     {
         var original = await db.Tasks
             .Include(t => t.Subtasks)
+            .Include(t => t.TaskTags)
+            .Include(t => t.Reminders)
+            .Include(t => t.RecurrenceExceptions)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(t => t.Id == taskId && !t.IsDeleted && t.Rrule != null)
             ?? throw new InvalidOperationException($"Recurring task {taskId} not found.");
+
+        var dayShift = newDate.DayNumber - fromDate.DayNumber;
+        var seriesStart = original.DueDate ?? fromDate;
+        var usedCount = fromDate > seriesStart
+            ? GetOccurrences(original.Rrule!, seriesStart, seriesStart, fromDate.AddDays(-1)).Count
+            : 0;
 
         var originalParts = original.Rrule!.Split(';');
         var baseParts = originalParts
@@ -214,30 +227,39 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
         if (untilPart is not null
             && DateOnly.TryParseExact(untilPart[6..Math.Min(untilPart.Length, 14)], "yyyyMMdd", out var oldUntil))
         {
-            var shiftedUntil = oldUntil.AddDays(newDate.DayNumber - fromDate.DayNumber);
+            var shiftedUntil = oldUntil.AddDays(dayShift);
             newRrule = $"{cleanRrule};UNTIL={shiftedUntil:yyyyMMdd}";
         }
         else if (countPart is not null && int.TryParse(countPart[6..], out var totalCount))
         {
-            var seriesStart = original.DueDate ?? fromDate;
-            var usedCount = fromDate > seriesStart
-                ? GetOccurrences(original.Rrule!, seriesStart, seriesStart, fromDate.AddDays(-1)).Count
-                : 0;
             newRrule = $"{cleanRrule};COUNT={Math.Max(1, totalCount - usedCount)}";
+        }
+
+        // Keep time component and duration, shift the dates to newDate
+        DateTime? newDueDateTime = original.DueDateTime is { } dt ? WithDate(dt, newDate) : null;
+        DateOnly? newEndDate = original is { EndDate: { } end, DueDate: { } start }
+            ? newDate.AddDays(end.DayNumber - start.DayNumber)
+            : null;
+
+        // Per-occurrence state from here on is keyed to dates the series no longer falls on
+        db.RecurrenceExceptions.RemoveRange(
+            original.RecurrenceExceptions.Where(e => e.OriginalDate >= fromDate).ToList());
+
+        // Nothing precedes the moved occurrence: move the series itself instead of leaving an
+        // empty original behind
+        if (usedCount == 0)
+        {
+            original.DueDate = newDate;
+            original.DueDateTime = newDueDateTime;
+            original.EndDate = newEndDate;
+            original.Rrule = newRrule;
+            await db.SaveChangesAsync();
+            await RefreshSeriesCompletionAsync(original.Id);
+            return (original, original);
         }
 
         // End the original series the day before fromDate
         original.Rrule = $"{cleanRrule};UNTIL={fromDate.AddDays(-1):yyyyMMdd}";
-
-        // Determine DueDateTime for new series: keep time component, shift date to newDate
-        DateTime? newDueDateTime = null;
-        if (original.DueDateTime.HasValue)
-        {
-            var t = original.DueDateTime.Value;
-            newDueDateTime = new DateTime(
-                newDate.Year, newDate.Month, newDate.Day,
-                t.Hour, t.Minute, t.Second, t.Millisecond, t.Kind);
-        }
 
         var newTask = new TodoTask
         {
@@ -249,9 +271,17 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
             Priority = original.Priority,
             DueDate = newDate,
             DueDateTime = newDueDateTime,
+            EndDate = newEndDate,
+            HideFromCalendar = original.HideFromCalendar,
+            SkipNotification = original.SkipNotification,
             Rrule = newRrule,
             SortOrder = original.SortOrder,
         };
+
+        foreach (var tag in original.TaskTags)
+            newTask.TaskTags.Add(new TaskTag { TagId = tag.TagId });
+        foreach (var reminder in original.Reminders)
+            newTask.Reminders.Add(new TaskReminder { OffsetMinutes = reminder.OffsetMinutes });
 
         // Copy subtasks
         foreach (var sub in original.Subtasks.OrderBy(s => s.SortOrder))
@@ -484,6 +514,9 @@ public class RecurrenceService(TaskerDbContext db, ILogger<RecurrenceService> lo
         var seriesStart = master.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
         return FindNextOpenOccurrence(master, seriesStart.AddDays(-1), exceptionsByDate) is null;
     }
+
+    private static DateTime WithDate(DateTime time, DateOnly date) =>
+        DateTime.SpecifyKind(date.ToDateTime(TimeOnly.FromDateTime(time)), time.Kind);
 
     private static bool IsEmptyException(RecurrenceException e)
     {

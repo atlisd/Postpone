@@ -69,8 +69,9 @@ public interface IRecurrenceService
     /// <paramref name="fromDate"/> (UNTIL added to RRULE), and a new series is created starting
     /// at <paramref name="newDate"/> with the same recurrence pattern. A bounded series stays bounded:
     /// UNTIL is shifted by the split offset and COUNT becomes the number of occurrences remaining.
+    /// When no occurrence precedes <paramref name="fromDate"/>, the series is moved in place instead.
     /// </summary>
-    /// <returns>The updated original task and the newly created task.</returns>
+    /// <returns>The updated original task and the newly created task (the same task if moved in place).</returns>
     Task<(TodoTask original, TodoTask newTask)> SplitSeriesFromAsync(
         Guid taskId, DateOnly fromDate, DateOnly newDate);
 }

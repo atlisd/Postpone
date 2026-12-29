@@ -301,6 +301,7 @@ Internet ──▶ Cloudflare Edge ──▶ cloudflared container (outbound tun
 | DELETE | `/api/tasks/{id}/occurrences/{date}` | Skip (delete) a single occurrence |
 | PUT | `/api/tasks/{id}/occurrences/{date}` | Edit a single occurrence |
 | PUT | `/api/tasks/{id}/occurrences/{date}/due-date` | Reschedule a single occurrence |
+| POST | `/api/tasks/{id}/occurrences/{date}/split-from` | Move this and all following occurrences (moves the series in place when it is the first occurrence) |
 | PUT | `/api/tasks/{id}/occurrences/{date}/subtasks/{subtaskId}` | Toggle a subtask for a single occurrence |
 
 ### Subtasks
