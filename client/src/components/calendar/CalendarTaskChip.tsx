@@ -1,6 +1,7 @@
 import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import type { TaskResponse } from '../../types/api';
+import { SubtaskCountPill } from '../tasks/SubtaskCountPill';
 
 export type ChipPosition = 'single' | 'start' | 'middle' | 'end';
 
@@ -36,7 +37,7 @@ export function CalendarTaskChip({ task, onSelect, position = 'single' }: Calend
       onClick={onSelect}
       className={`text-xs py-0.5 cursor-pointer transition-opacity hover:opacity-80 ${roundingClass} ${
         task.completedAt ? 'opacity-50' : ''
-      } ${isBar ? 'mx-0' : 'px-1.5 truncate'} ${isDragging ? 'opacity-50' : ''}`}
+      } ${isBar ? 'mx-0' : 'px-1.5 @container'} ${isDragging ? 'opacity-50' : ''}`}
       style={{
         backgroundColor: task.projectColor + '20',
         color: isBar ? 'transparent' : task.projectColor,
@@ -49,7 +50,11 @@ export function CalendarTaskChip({ task, onSelect, position = 'single' }: Calend
       title={task.title}
     >
       {isBar ? '\u00A0' : (
-        <span className={task.completedAt ? 'line-through' : ''}>{task.title}</span>
+        <div className="flex items-center gap-1">
+          <span className={`truncate flex-1 min-w-0 ${task.completedAt ? 'line-through' : ''}`}>{task.title}</span>
+          {/* Hidden in very narrow cells (month view on phones), where it would crowd out the title */}
+          <SubtaskCountPill task={task} onTint className="hidden @min-[5rem]:inline-block" />
+        </div>
       )}
     </div>
   );

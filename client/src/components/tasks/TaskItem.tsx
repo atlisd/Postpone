@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { RemainingOccurrencesBadge } from './RemainingOccurrencesBadge';
+import { SubtaskCountPill } from './SubtaskCountPill';
 
 interface TaskItemProps {
   task: TaskResponse;
@@ -21,8 +22,6 @@ export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showPro
   const { user } = useAuth();
   const isCompleted = !!task.completedAt;
   const priority = getPriority(task.priority);
-  const subtaskTotal = task.subtasks.length;
-  const subtaskDone = task.subtasks.filter(s => s.isCompleted).length;
   const itemId = `${task.id}_${task.occurrenceDate ?? 'single'}`;
   const {
     attributes,
@@ -96,9 +95,7 @@ export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showPro
           {task.description && (
             <FileText size={11} className="flex-shrink-0 text-gray-400" />
           )}
-          {subtaskTotal > 0 && (
-            <span className="text-xs text-gray-400 flex-shrink-0">{subtaskDone}/{subtaskTotal}</span>
-          )}
+          <SubtaskCountPill task={task} />
           {task.hideFromCalendar && (
             <EyeOff size={11} className="flex-shrink-0 text-gray-400 dark:text-gray-500" />
           )}
