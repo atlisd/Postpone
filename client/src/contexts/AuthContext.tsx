@@ -3,6 +3,8 @@ import { HTTPError } from 'ky';
 import { setTokens, clearTokens, getAccessToken } from '../api/client';
 import { login as apiLogin, getProfile, logout as apiLogout, refreshTokens, getSetupStatus } from '../api/auth';
 import { getGravatarUrl } from '../lib/gravatar';
+import { toColorTheme } from '../lib/colorThemes';
+import { useTheme } from './ThemeContext';
 import type { UserProfile } from '../types/api';
 
 interface AuthContextType {
@@ -32,6 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [gravatarUrl, setGravatarUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
+  const { setColorTheme } = useTheme();
+
+  useEffect(() => {
+    if (user?.colorTheme) setColorTheme(toColorTheme(user.colorTheme));
+  }, [user?.id, user?.colorTheme, setColorTheme]);
 
   const refreshUser = useCallback(async () => {
     try {

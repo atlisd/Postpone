@@ -733,7 +733,7 @@ export function CalendarView() {
                 <button type="button" onClick={() => { setAddingToDate(null); setAddingToEndDate(null); }} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md">
                   Cancel
                 </button>
-                <button type="submit" disabled={!newTaskTitle.trim()} className="px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-md font-medium">
+                <button type="submit" disabled={!newTaskTitle.trim()} className="px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-on-accent rounded-md font-medium">
                   Add
                 </button>
               </div>

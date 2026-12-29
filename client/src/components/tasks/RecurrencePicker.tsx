@@ -260,7 +260,7 @@ export function RecurrencePicker({ currentRrule, startDate, onSet, onRemove }: R
       <button
         onClick={onSave}
         disabled={endInvalid}
-        className="flex-1 px-3 py-1.5 text-sm bg-blue-600 text-white rounded font-medium hover:bg-blue-700 disabled:opacity-50"
+        className="flex-1 px-3 py-1.5 text-sm bg-blue-600 text-on-accent rounded font-medium hover:bg-blue-700 disabled:opacity-50"
       >
         Save
       </button>
@@ -344,7 +344,7 @@ export function RecurrencePicker({ currentRrule, startDate, onSet, onRemove }: R
                   onClick={() => toggleDay(day.key)}
                   className={`w-7 h-7 rounded-full text-xs font-medium ${
                     customDays.includes(day.key)
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-blue-600 text-on-accent'
                       : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400'
                   }`}
                 >

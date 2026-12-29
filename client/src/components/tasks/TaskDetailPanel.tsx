@@ -95,7 +95,7 @@ function SortableSubtask({ sub, onToggle, onDelete, onEdit }: {
         onClick={() => onToggle(sub.id, sub.isCompleted)}
         className={`w-4 h-4 rounded border flex-shrink-0 flex items-center justify-center transition-colors ${
           sub.isCompleted
-            ? 'bg-blue-500 border-blue-500 text-white'
+            ? 'bg-blue-500 border-blue-500 text-on-accent'
             : 'border-gray-300 dark:border-gray-600'
         }`}
       >
@@ -641,7 +641,7 @@ export function TaskDetailPanel({ task, onClose, onUpdate, onToggleComplete }: T
               onClick={() => onToggleComplete?.(task)}
               className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors mt-1 ${
                 isCompleted
-                  ? 'bg-blue-500 border-blue-500 text-white'
+                  ? 'bg-blue-500 border-blue-500 text-on-accent'
                   : 'border-gray-300 dark:border-gray-600 hover:border-blue-400'
               }`}
             >

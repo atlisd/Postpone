@@ -35,7 +35,7 @@ export function OccurrenceRescheduleModal({ pending, onCancel, onThisOnly, onThi
           </button>
           <button
             onClick={onThisAndFollowing}
-            className="px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors font-medium"
+            className="px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 text-on-accent rounded-md transition-colors font-medium"
           >
             This and following
           </button>

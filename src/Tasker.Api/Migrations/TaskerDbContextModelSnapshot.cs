@@ -16,7 +16,7 @@ partial class TaskerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229195053_AddAllTasksGroupBy";
+    public override string LastMigrationId => "20261229212835_AddColorTheme";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -612,6 +612,13 @@ partial class TaskerDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("AvatarUrl")
                     .HasColumnType("text");
+
+                b.Property<string>("ColorTheme")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)")
+                    .HasDefaultValue("default");
 
                 b.Property<int>("CountdownPrecision")
                     .HasColumnType("integer");

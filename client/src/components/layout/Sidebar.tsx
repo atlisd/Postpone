@@ -1148,7 +1148,7 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
                       onError={() => setGravatarFailed(true)}
                     />
                   ) : user?.displayName ? (
-                    <span className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold ${isSettingsActive ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}`}>
+                    <span className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold ${isSettingsActive ? 'bg-blue-600 text-on-accent' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}`}>
                       {user.displayName[0].toUpperCase()}
                     </span>
                   ) : (

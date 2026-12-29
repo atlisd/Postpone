@@ -35,6 +35,7 @@ export interface UserProfile {
   appName: string | null;
   countdownPrecision: number;
   allTasksGroupBy: AllTasksGroupBy;
+  colorTheme: string;
 }
 
 export interface AdminUser {

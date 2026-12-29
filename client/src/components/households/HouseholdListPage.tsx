@@ -76,7 +76,7 @@ export function HouseholdListPage() {
           </button>
           <button
             onClick={() => { setShowCreate(true); setShowJoin(false); }}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 text-on-accent rounded-md hover:bg-blue-700"
           >
             <Plus size={14} />
             Create
@@ -95,7 +95,7 @@ export function HouseholdListPage() {
               className="flex-1 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
               autoFocus
             />
-            <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700">Create</button>
+            <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-on-accent rounded-md hover:bg-blue-700">Create</button>
             <button type="button" onClick={() => setShowCreate(false)} className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700">Cancel</button>
           </div>
         </form>
@@ -113,7 +113,7 @@ export function HouseholdListPage() {
               className="flex-1 px-3 py-2 text-sm font-mono tracking-widest border border-gray-200 dark:border-gray-700 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white uppercase"
               autoFocus
             />
-            <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700">Join</button>
+            <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-on-accent rounded-md hover:bg-blue-700">Join</button>
             <button type="button" onClick={() => setShowJoin(false)} className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700">Cancel</button>
           </div>
         </form>

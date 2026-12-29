@@ -125,7 +125,7 @@ export function AcceptInvitationPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium rounded-md transition-colors"
+            className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-on-accent font-medium rounded-md transition-colors"
           >
             {loading ? 'Setting password...' : 'Set Password'}
           </button>

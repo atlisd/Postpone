@@ -105,7 +105,7 @@ export function CalendarDayCell({
     >
       <div className={`text-xs font-medium mb-1 px-1 ${
         isToday
-          ? 'bg-blue-600 text-white w-6 h-6 rounded-full flex items-center justify-center'
+          ? 'bg-blue-600 text-on-accent w-6 h-6 rounded-full flex items-center justify-center'
           : `h-6 flex items-center ${isCurrentMonth ? 'text-gray-700 dark:text-gray-300' : 'text-gray-400 dark:text-gray-600'}`
       }`}>
         {format(date, 'd')}

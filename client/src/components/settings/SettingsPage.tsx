@@ -7,6 +7,7 @@ import { Settings, Bell, Lock, Monitor, Sun, Moon, Users, Home, User, Tag, Refre
 import { toast } from 'sonner';
 import { useLocale, SUPPORTED_LOCALES } from '../../contexts/LocaleContext';
 import { checkForUpdate } from '../../hooks/useVersionCheck';
+import { ColorThemePicker } from './ColorThemePicker';
 import { TagsSettings } from './TagsSettings';
 import { formatCountdown, DEFAULT_COUNTDOWN_PRECISION, COUNTDOWN_OFF } from '../../lib/dates';
 
@@ -301,7 +302,7 @@ export function SettingsPage() {
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+          className="px-4 py-2 text-sm bg-blue-600 text-on-accent rounded-md hover:bg-blue-700 disabled:opacity-50"
         >
           {saving ? 'Saving...' : 'Save profile'}
         </button>
@@ -311,7 +312,7 @@ export function SettingsPage() {
       {/* Appearance */}
       {activeTab === 'appearance' && (
       <div className="space-y-4">
-        <h3 className="text-sm font-medium text-gray-900 dark:text-white">Theme</h3>
+        <h3 className="text-sm font-medium text-gray-900 dark:text-white">Mode</h3>
         <div className="flex gap-2">
           {themeOptions.map(({ value, label, icon: Icon }) => (
             <button
@@ -330,8 +331,10 @@ export function SettingsPage() {
           ))}
         </div>
         <p className="text-xs text-gray-500">
-          {theme === 'auto' ? 'Theme follows your system preference.' : `Using ${theme} theme.`}
+          {theme === 'auto' ? 'Follows your system preference.' : `Always ${theme}.`} Remembered on this device.
         </p>
+
+        <ColorThemePicker />
 
         <div className="space-y-3 pt-2">
           <div>
@@ -393,7 +396,7 @@ export function SettingsPage() {
         <button
           type="button"
           onClick={() => navigate('/app/households')}
-          className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
+          className="px-4 py-2 text-sm bg-blue-600 text-on-accent rounded-md hover:bg-blue-700"
         >
           Manage households
         </button>
@@ -407,7 +410,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => navigate('/app/admin/users')}
-            className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
+            className="px-4 py-2 text-sm bg-blue-600 text-on-accent rounded-md hover:bg-blue-700"
           >
             Manage users
           </button>
@@ -433,7 +436,7 @@ export function SettingsPage() {
           </p>
         </div>
 
-        <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700">
+        <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-on-accent rounded-md hover:bg-blue-700">
           Save Pushover key
         </button>
       </form>
@@ -565,7 +568,7 @@ export function SettingsPage() {
           </label>
         </div>
 
-        <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700">
+        <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-on-accent rounded-md hover:bg-blue-700">
           Save notification preferences
         </button>
       </form>
@@ -606,7 +609,7 @@ export function SettingsPage() {
           />
         </div>
 
-        <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700">
+        <button type="submit" className="px-4 py-2 text-sm bg-blue-600 text-on-accent rounded-md hover:bg-blue-700">
           Change password
         </button>
       </form>

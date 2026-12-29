@@ -1,7 +1,7 @@
 import { Check, Flag, Repeat, GripVertical, FileText, EyeOff, BellOff } from 'lucide-react';
 import type { TaskResponse } from '../../types/api';
 import { formatDueDate, formatDueTime, dueDateColor, formatTimeUntilDue } from '../../lib/dates';
-import { getPriority } from '../../lib/priorities';
+import { getPriority, priorityFlag } from '../../lib/priorities';
 import { useLocale } from '../../contexts/LocaleContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSortable } from '@dnd-kit/sortable';
@@ -74,7 +74,7 @@ export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showPro
         onClick={(e) => { e.stopPropagation(); onToggleComplete(task); }}
         className={`flex-shrink-0 w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
           isCompleted
-            ? 'bg-blue-500 border-blue-500 text-white'
+            ? 'bg-blue-500 border-blue-500 text-on-accent'
             : `border-gray-300 dark:border-gray-600 hover:border-blue-400 ${priority.color}`
         }`}
       >
@@ -89,6 +89,11 @@ export function TaskItem({ task, onToggleComplete, onSelect, isSelected, showPro
           </span>
           {task.priority > 0 && (
             <Flag size={11} className={`flex-shrink-0 ${priority.color}`} fill="currentColor" />
+          )}
+          {task.priority > 0 && (
+            <span aria-hidden="true" className={`priority-marks flex-shrink-0 text-xs font-bold leading-none ${priority.color}`}>
+              {priorityFlag(task.priority)}
+            </span>
           )}
           {task.rrule && (
             <Repeat size={11} className="flex-shrink-0 text-gray-400" />

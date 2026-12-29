@@ -27,6 +27,8 @@ public class User
     public int CountdownPrecision { get; set; } = 2;
     /// <summary>How the All Tasks list is grouped: "project", "date" or "none".</summary>
     public string AllTasksGroupBy { get; set; } = "project";
+    /// <summary>Color palette id; the palettes live in client/src/themes.css.</summary>
+    public string ColorTheme { get; set; } = "default";
     public string? AppName { get; set; }
     public Guid[] PinnedProjectIds { get; set; } = [];
     public Guid[] PinnedTagIds { get; set; } = [];

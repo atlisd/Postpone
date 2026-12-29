@@ -219,7 +219,7 @@ function CalendarPopup({ value, onSelect, onClose, locale }: CalendarPopupProps)
               className={[
                 'text-xs rounded py-1 text-center transition-colors',
                 isSelected
-                  ? 'bg-blue-500 text-white font-medium'
+                  ? 'bg-blue-500 text-on-accent font-medium'
                   : isTodayDate
                   ? 'text-gray-900 dark:text-white font-bold ring-2 ring-blue-500 dark:ring-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700'
                   : isCurrentMonth

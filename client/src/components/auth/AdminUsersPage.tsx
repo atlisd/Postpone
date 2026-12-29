@@ -100,7 +100,7 @@ export function AdminUsersPage() {
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white">User Management</h2>
         <button
           onClick={() => { setShowCreate(!showCreate); setGeneratedLink(null); }}
-          className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md transition-colors"
+          className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-on-accent text-sm font-medium rounded-md transition-colors"
         >
           <Plus size={16} />
           Add User
@@ -133,7 +133,7 @@ export function AdminUsersPage() {
             />
           </div>
           <div className="flex gap-2">
-            <button type="submit" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-md">
+            <button type="submit" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-on-accent text-sm rounded-md">
               Create
             </button>
             <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 text-sm rounded-md">
@@ -156,7 +156,7 @@ export function AdminUsersPage() {
             />
             <button
               onClick={handleCopy}
-              className="flex items-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs rounded-md whitespace-nowrap"
+              className="flex items-center gap-1 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-on-accent text-xs rounded-md whitespace-nowrap"
             >
               <Copy size={14} />
               {copySuccess ? 'Copied!' : 'Copy'}

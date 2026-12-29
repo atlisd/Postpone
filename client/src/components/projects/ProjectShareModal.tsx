@@ -152,7 +152,7 @@ export function ProjectShareModal({ project, onClose }: ProjectShareModalProps) 
                     <button
                       onClick={handleAdd}
                       disabled={!selectedUserId || adding}
-                      className="px-3 py-2 text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-md font-medium flex items-center gap-1.5"
+                      className="px-3 py-2 text-sm bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-on-accent rounded-md font-medium flex items-center gap-1.5"
                     >
                       {adding ? <Loader2 size={14} className="animate-spin" /> : null}
                       Add

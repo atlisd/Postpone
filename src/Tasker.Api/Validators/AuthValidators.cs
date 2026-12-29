@@ -72,5 +72,12 @@ public class UpdateProfileRequestValidator : AbstractValidator<UpdateProfileRequ
             .Must(v => v is "project" or "date" or "priority" or "none")
             .WithMessage("Group by must be project, date, priority or none")
             .When(x => x.AllTasksGroupBy is not null);
+
+        // Keep in sync with COLOR_THEMES in client/src/lib/colorThemes.ts
+        RuleFor(x => x.ColorTheme)
+            .Must(v => v is "default" or "amber" or "ocean" or "forest" or "violet" or "graphite"
+                or "sepia" or "contrast" or "red-green" or "blue-yellow")
+            .WithMessage("Unknown color theme")
+            .When(x => x.ColorTheme is not null);
     }
 }

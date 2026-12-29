@@ -173,7 +173,7 @@ public class AuthController(IAuthService authService, TaskerDbContext db, IWebHo
             user.TodayNotificationWeekendHour, user.TodayNotificationWeekendMinute, user.TodayNotificationsGrouped,
             user.UseGravatar, user.IsAdmin, user.MustChangePassword,
             user.ShowAllTasksList, user.ShowPriorityTasksList,
-            user.PinnedProjectIds, user.PinnedTagIds, user.HideCompletedInCalendar, user.AppName, user.CountdownPrecision, user.AllTasksGroupBy));
+            user.PinnedProjectIds, user.PinnedTagIds, user.HideCompletedInCalendar, user.AppName, user.CountdownPrecision, user.AllTasksGroupBy, user.ColorTheme));
     }
 
     [Authorize]
@@ -196,6 +196,7 @@ public class AuthController(IAuthService authService, TaskerDbContext db, IWebHo
         if (request.HideCompletedInCalendar is not null) user.HideCompletedInCalendar = request.HideCompletedInCalendar.Value;
         if (request.CountdownPrecision is not null) user.CountdownPrecision = request.CountdownPrecision.Value;
         if (request.AllTasksGroupBy is not null) user.AllTasksGroupBy = request.AllTasksGroupBy;
+        if (request.ColorTheme is not null) user.ColorTheme = request.ColorTheme;
         user.AppName = request.AppName;
 
         await db.SaveChangesAsync();
@@ -208,7 +209,7 @@ public class AuthController(IAuthService authService, TaskerDbContext db, IWebHo
             user.TodayNotificationWeekendHour, user.TodayNotificationWeekendMinute, user.TodayNotificationsGrouped,
             user.UseGravatar, user.IsAdmin, user.MustChangePassword,
             user.ShowAllTasksList, user.ShowPriorityTasksList,
-            user.PinnedProjectIds, user.PinnedTagIds, user.HideCompletedInCalendar, user.AppName, user.CountdownPrecision, user.AllTasksGroupBy));
+            user.PinnedProjectIds, user.PinnedTagIds, user.HideCompletedInCalendar, user.AppName, user.CountdownPrecision, user.AllTasksGroupBy, user.ColorTheme));
     }
 
     [Authorize]

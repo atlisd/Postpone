@@ -16,7 +16,7 @@ public record RefreshRequest(string? RefreshToken);
 
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
-public record UpdateProfileRequest(string? DisplayName, string? Timezone, string? AvatarUrl, string? Locale, bool? UseGravatar, bool? ShowAllTasksList, bool? ShowPriorityTasksList, Guid[]? PinnedProjectIds, Guid[]? PinnedTagIds, bool? HideCompletedInCalendar, string? AppName, int? CountdownPrecision = null, string? AllTasksGroupBy = null);
+public record UpdateProfileRequest(string? DisplayName, string? Timezone, string? AvatarUrl, string? Locale, bool? UseGravatar, bool? ShowAllTasksList, bool? ShowPriorityTasksList, Guid[]? PinnedProjectIds, Guid[]? PinnedTagIds, bool? HideCompletedInCalendar, string? AppName, int? CountdownPrecision = null, string? AllTasksGroupBy = null, string? ColorTheme = null);
 
 public record SetPushoverKeyRequest(string? UserKey);
 
@@ -68,4 +68,5 @@ public record UserProfileResponse(
     bool HideCompletedInCalendar,
     string? AppName,
     int CountdownPrecision,
-    string AllTasksGroupBy);
+    string AllTasksGroupBy,
+    string ColorTheme);

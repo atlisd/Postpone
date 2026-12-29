@@ -64,7 +64,7 @@ export function TagFormModal({ onClose, onSubmit, initial }: TagFormModalProps) 
             <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md">
               Cancel
             </button>
-            <button type="submit" className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium">
+            <button type="submit" className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-on-accent rounded-md font-medium">
               {initial ? 'Save' : 'Create'}
             </button>
           </div>

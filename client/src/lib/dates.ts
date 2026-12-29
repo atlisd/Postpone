@@ -14,9 +14,9 @@ export function dueDateColor(dateStr: string | null): string {
   const date = parseISO(dateStr);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  if (date < today) return 'text-red-500';
-  if (isToday(date)) return 'text-blue-500';
-  if (isTomorrow(date)) return 'text-orange-500';
+  if (date < today) return 'text-due-overdue';
+  if (isToday(date)) return 'text-due-today';
+  if (isTomorrow(date)) return 'text-due-tomorrow';
   return 'text-gray-500';
 }
 

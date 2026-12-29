@@ -105,7 +105,7 @@ export function WeekDayColumn({
         <div className="flex items-center justify-center mt-0.5 h-9">
           <span className={`text-xl font-bold leading-none ${
             today
-              ? 'bg-blue-600 text-white w-9 h-9 rounded-full flex items-center justify-center text-lg'
+              ? 'bg-blue-600 text-on-accent w-9 h-9 rounded-full flex items-center justify-center text-lg'
               : 'text-gray-900 dark:text-white'
           }`}>
             {format(date, 'd')}

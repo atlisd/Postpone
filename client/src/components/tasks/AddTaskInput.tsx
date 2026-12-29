@@ -258,7 +258,7 @@ export function AddTaskInput({ onAdd }: AddTaskInputProps) {
         {title.trim() && (
           <button
             type="submit"
-            className="text-xs px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium"
+            className="text-xs px-3 py-1 bg-blue-600 hover:bg-blue-700 text-on-accent rounded-md font-medium"
           >
             Add
           </button>

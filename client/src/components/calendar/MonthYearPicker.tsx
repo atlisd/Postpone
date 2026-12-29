@@ -87,7 +87,7 @@ export function MonthYearPicker({ date, locale, onSelect, onClose }: MonthYearPi
                 onClick={() => onSelect(new Date(year, month, 1))}
                 className={`py-2 text-sm rounded-md transition-colors disabled:opacity-40 ${
                   isSelected
-                    ? 'bg-blue-600 text-white font-medium'
+                    ? 'bg-blue-600 text-on-accent font-medium'
                     : isThisMonth
                       ? 'text-blue-600 dark:text-blue-400 font-semibold hover:bg-gray-100 dark:hover:bg-gray-700'
                       : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'

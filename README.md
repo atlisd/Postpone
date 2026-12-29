@@ -30,6 +30,7 @@ Multiple user support where each user gets their own account (created by an admi
 - **Task Assignment** — assign tasks to household members
 - **Tags** — color-coded tags to categorize tasks across projects; create and assign tags from the task detail panel, or type `#` in the add-task input to pick (or create) a tag while typing — the list always ends with a "New tag" item, so users with no tags yet can create one; navigate to a tag to see all tagged tasks; manage tags (create, rename, recolor, delete) from the sidebar, or review every tag — including ones not on any open task, which the sidebar hides — under Settings → Tags
 - **Dark mode** - Light or Dark mode, or Auto
+- **Color themes** — ten themes with previews in Settings → Appearance, each with a light and a dark version, saved to your account: Default, Amber, Ocean, Forest, Violet, Graphite, Sepia (cream background), High contrast, and two for color blindness (red-green, blue-yellow)
 - **Countdown badges** - Tasks show a "time until due" badge (e.g. "in 1 wk 2 days"); choose 1–3 units of precision, or turn badges off, in **Settings → Appearance**
 
 ### Collaboration
@@ -240,7 +241,7 @@ Internet ──▶ Cloudflare Edge ──▶ cloudflared container (outbound tun
 | POST | `/api/auth/refresh` | Rotate tokens. Web: reads the HttpOnly cookie. Native: send `{ "refreshToken": "..." }` in the body |
 | POST | `/api/auth/logout` | Revoke refresh token (cookie, or `{ "refreshToken": "..." }` body) |
 | GET | `/api/auth/me` | Get current user profile |
-| PUT | `/api/auth/me` | Update profile and preferences (name, timezone, All Tasks grouping, …) |
+| PUT | `/api/auth/me` | Update profile and preferences (name, timezone, All Tasks grouping, color theme, …) |
 | PUT | `/api/auth/me/password` | Change password |
 | PUT | `/api/auth/me/pushover` | Set Pushover user key |
 | PUT | `/api/auth/me/notification-preferences` | Update notification hour and overdue toggle |

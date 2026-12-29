@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./themes.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -6,18 +7,31 @@
   to { opacity: 1; }
 }
 
-.dark {
-  --color-gray-50: var(--color-neutral-50);
-  --color-gray-100: var(--color-neutral-100);
-  --color-gray-200: var(--color-neutral-200);
-  --color-gray-300: var(--color-neutral-300);
-  --color-gray-400: var(--color-neutral-400);
-  --color-gray-500: var(--color-neutral-500);
-  --color-gray-600: var(--color-neutral-600);
-  --color-gray-700: var(--color-neutral-700);
-  --color-gray-800: var(--color-neutral-800);
-  --color-gray-900: var(--color-neutral-900);
-  --color-gray-950: var(--color-neutral-950);
+/*
+ * Per-theme colors that are not part of the gray/blue ramps (values in themes.css).
+ * "inline" so each class reads the variable from the element it is on.
+ */
+@theme inline {
+  --color-on-accent: var(--on-accent);
+  --color-group-header: var(--group-bg);
+  --color-group-border: var(--group-border);
+  --color-group-title: var(--group-text);
+  --color-priority-low: var(--priority-low);
+  --color-priority-medium: var(--priority-medium);
+  --color-priority-high: var(--priority-high);
+  --color-due-today: var(--due-today);
+  --color-due-tomorrow: var(--due-tomorrow);
+  --color-due-overdue: var(--due-overdue);
+
+  /* Lets the high-contrast theme darken borders/text without the backgrounds sharing that gray */
+  --border-color-gray-100: var(--line-100, var(--color-gray-100));
+  --border-color-gray-200: var(--line-200, var(--color-gray-200));
+  --border-color-gray-300: var(--line-300, var(--color-gray-300));
+  --border-color-gray-600: var(--line-600, var(--color-gray-600));
+  --border-color-gray-700: var(--line-700, var(--color-gray-700));
+  --border-color-gray-800: var(--line-800, var(--color-gray-800));
+  --text-color-gray-300: var(--ink-300, var(--color-gray-300));
+  --text-color-gray-600: var(--ink-600, var(--color-gray-600));
 }
 
 html, body {
@@ -25,7 +39,7 @@ html, body {
 }
 
 html.dark, html.dark body {
-  background-color: var(--color-neutral-900);
+  background-color: var(--color-gray-900);
   color-scheme: dark;
 }
 
@@ -38,4 +52,14 @@ body {
 
 input, textarea, select {
   font-size: max(16px, 1em);
+}
+
+/* Native checkboxes and radios keep the browser's own blue in the default theme */
+[data-color-theme]:not([data-color-theme="default"]) {
+  accent-color: var(--color-blue-600);
+}
+
+/* "!" marks next to the priority flag, for themes that must not rely on color alone */
+.priority-marks {
+  display: var(--priority-marks);
 }

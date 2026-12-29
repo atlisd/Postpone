@@ -485,7 +485,7 @@ export function SmartListView({ type, title }: SmartListViewProps) {
                     <span className="text-xs font-normal shrink-0">No tasks</span>
                   </h3>
                 ) : groupName && (
-                  <h3 className={`border-b text-base font-semibold ${groupName === 'Overdue' ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400' : 'bg-blue-50 dark:bg-gray-800 border-blue-200 dark:border-gray-700 text-blue-700 dark:text-sky-300'}`}>
+                  <h3 className={`border-b text-base font-semibold ${groupName === 'Overdue' ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400' : 'bg-group-header border-group-border text-group-title'}`}>
                     <button
                       type="button"
                       onClick={() => toggleGroup(groupName)}
