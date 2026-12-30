@@ -56,9 +56,12 @@ const smartLists = [
   { to: '/app/today', label: 'Today', icon: Sun, key: 'today' },
   { to: '/app/tomorrow', label: 'Tomorrow', icon: Sunrise, key: 'tomorrow' },
   { to: '/app/next7days', label: 'Next 7 Days', icon: Calendar, key: 'next7days' },
+  { to: '/app/assigned', label: 'Assigned to Me', icon: UserCheck, key: 'assigned' },
+];
+
+const overviewLists = [
   { to: '/app/all', label: 'All Tasks', icon: List, key: 'all' },
   { to: '/app/priority', label: 'Priority Tasks', icon: Flag, key: 'priority' },
-  { to: '/app/assigned', label: 'Assigned to Me', icon: UserCheck, key: 'assigned' },
 ];
 
 type SidebarTopLevelItem =
@@ -489,6 +492,9 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
   const [smartListsCollapsed, setSmartListsCollapsed] = useState(
     () => localStorage.getItem('sidebar_smartlists_collapsed') === 'true'
   );
+  const [overviewCollapsed, setOverviewCollapsed] = useState(
+    () => localStorage.getItem('sidebar_overview_collapsed') === 'true'
+  );
   const [projectsCollapsed, setProjectsCollapsed] = useState(
     () => localStorage.getItem('sidebar_projects_collapsed') === 'true'
   );
@@ -496,6 +502,7 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
     () => localStorage.getItem('sidebar_tags_collapsed') === 'true'
   );
   const toggleSmartLists = () => setSmartListsCollapsed(v => { const n = !v; localStorage.setItem('sidebar_smartlists_collapsed', String(n)); return n; });
+  const toggleOverview = () => setOverviewCollapsed(v => { const n = !v; localStorage.setItem('sidebar_overview_collapsed', String(n)); return n; });
   const toggleProjects = () => setProjectsCollapsed(v => { const n = !v; localStorage.setItem('sidebar_projects_collapsed', String(n)); return n; });
   const toggleTags = () => setTagsCollapsed(v => { const n = !v; localStorage.setItem('sidebar_tags_collapsed', String(n)); return n; });
   const [folderRenaming, setFolderRenaming] = useState<string | null>(null);
@@ -1050,6 +1057,20 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
         : 'text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800'
     }`;
 
+  const visibleOverviewLists = overviewLists.filter(({ key }) =>
+    key === 'all' ? user?.showAllTasksList !== false : user?.showPriorityTasksList === true
+  );
+
+  const renderListLink = ({ to, label, icon: Icon, key }: (typeof smartLists)[number]) => (
+    <NavLink key={to} to={to} className={navLinkClass} onClick={handleNavClick}>
+      <Icon size={18} className="flex-shrink-0" />
+      <span className="flex-1 truncate">{label}</span>
+      {smartListCounts[key] > 0 && (
+        <span className="text-xs text-gray-400">{smartListCounts[key]}</span>
+      )}
+    </NavLink>
+  );
+
   const allProjects = projects;
 
   const pinnedProjects = (user?.pinnedProjectIds ?? [])
@@ -1188,20 +1209,8 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
             </span>
           </button>
           {!smartListsCollapsed && smartLists
-            .filter(({ key, to }) =>
-              (key !== 'all' || user?.showAllTasksList !== false) &&
-              (key !== 'priority' || user?.showPriorityTasksList === true) &&
-              (to !== '/app/assigned' || hasAssignedTasks !== false)
-            )
-            .map(({ to, label, icon: Icon, key }) => (
-              <NavLink key={to} to={to} className={navLinkClass} onClick={handleNavClick}>
-                <Icon size={18} className="flex-shrink-0" />
-                <span className="flex-1 truncate">{label}</span>
-                {smartListCounts[key] > 0 && (
-                  <span className="text-xs text-gray-400">{smartListCounts[key]}</span>
-                )}
-              </NavLink>
-            ))}
+            .filter(({ key }) => key !== 'assigned' || hasAssignedTasks !== false)
+            .map(renderListLink)}
 
           {!smartListsCollapsed && (pinnedProjects.length > 0 || pinnedTags.length > 0) && (
             <>
@@ -1246,6 +1255,22 @@ export function Sidebar({ open, onClose, desktopVisible = true }: SidebarProps) 
                   </button>
                 </div>
               ))}
+            </>
+          )}
+
+          {/* Overview: the lists that span every date */}
+          {visibleOverviewLists.length > 0 && (
+            <>
+              <div className="my-1.5 border-t border-gray-200 dark:border-gray-700" />
+              <button onClick={toggleOverview} className="flex items-center gap-1 px-3 py-1 w-full text-left">
+                {overviewCollapsed
+                  ? <ChevronRight size={12} className="flex-shrink-0 text-gray-400 dark:text-gray-500" />
+                  : <ChevronDown size={12} className="flex-shrink-0 text-gray-400 dark:text-gray-500" />}
+                <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                  Overview
+                </span>
+              </button>
+              {!overviewCollapsed && visibleOverviewLists.map(renderListLink)}
             </>
           )}
 
